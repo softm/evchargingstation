@@ -24,6 +24,12 @@ for(const file of await walk(root)) {
 }
 for (const page of ['index.html', 'data-status.html', 'privacy.html']) {
 const html=await readFile(path.join(root,'public',page),'utf8');
+if(page==='index.html'){
+  const startupStyle=html.indexOf('id="hannunStartupStyle"');
+  if(startupStyle<0||startupStyle>html.indexOf('<link'))throw new Error('Startup critical style must precede external resources');
+  if(/<link[^>]+rel="stylesheet"/s.test(html))throw new Error('Startup page must not contain render-blocking stylesheets');
+  if(!html.includes("link[data-hannun-style]")||!html.includes('setTimeout(()=>f(true),8000)'))throw new Error('Startup must wait for app styles with a safety exit');
+}
 for(const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
   const src=match[1];
   if(!src || /^(?:https?:|tel:|mailto:|#|data:)/.test(src)) continue;
