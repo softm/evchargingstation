@@ -11,7 +11,7 @@ node preview/build.mjs ../hannun-map-web --live
 node preview/serve.mjs
 ```
 
-http://127.0.0.1:4187/ 에서 네이버 인증을 시도하며 해당 주소가 등록되지 않았다면 기존 Leaflet과 OpenStreetMap으로 전환한다. 정적 배포의 전국 목록과 지역별 gzip, 요금 파일을 조회한다. 충전소를 열면 기존 상태 API로 조회한다. 로컬 서버는 동일 출처의 상태·건강 확인 GET만 고정 운영 API로 전달한다. 키와 계정 쿠키는 전송하지 않는다. 서비스 키는 서버 전용 DATA_GO_KR_SERVICE_KEY이며 HTML에 넣지 않는다.
+http://localhost:4187/ 에서 네이버 인증을 시도하며 해당 주소가 등록되지 않았다면 기존 Leaflet과 OpenStreetMap으로 전환한다. 정적 배포의 전국 목록과 지역별 gzip, 요금 파일을 조회한다. 충전소를 열면 기존 상태 API로 조회한다. 로컬 서버는 동일 출처의 상태·건강 확인 GET만 고정 운영 API로 전달한다. 키와 계정 쿠키는 전송하지 않는다. 서비스 키는 서버 전용 DATA_GO_KR_SERVICE_KEY이며 HTML에 넣지 않는다.
 
 .cache/ev-map-preview.html을 직접 열면 외부 네트워크를 사용해 OpenStreetMap과 운영 자료를 보여 준다. 파일 주소에서는 상태 API의 허용 출처 제한으로 직접 조회가 차단될 수 있다. 이때 수집 시점 자료만 표시한다. 수집 시각과 현재 충전 가능 여부를 구분한다. 현재 상태 서버는 UNCONFIGURED를 반환하며 서버 구성이 완료되기 전에는 실시간 조회를 확인할 수 없다.
 

@@ -42,4 +42,4 @@ createServer(async(req,res)=>{
     res.writeHead(upstream.status)
     res.end(JSON.stringify(data))
   }catch{reject(502)}
-}).listen(4187,'127.0.0.1',()=>console.log(origin))
+}).listen(4187,'127.0.0.1',()=>console.log('http://localhost:4187'))

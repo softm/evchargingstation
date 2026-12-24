@@ -15,20 +15,25 @@ try{
   for(const width of [1360,390]){
     const page=await browser.newPage({viewport:{width,height:860},locale:'ko-KR'})
     let auth=false,tiles=0
+    const diagnostics=new Set()
+    page.on('requestfailed',r=>diagnostics.add(new URL(r.url()).hostname+' '+r.failure()?.errorText))
     page.on('response',r=>{
       const u=new URL(r.url())
-      if(!r.ok())return
+      if(!r.ok()){diagnostics.add(u.hostname+' '+r.status());return}
       if(u.hostname==='oapi.map.naver.com'&&u.pathname==='/v3/auth')auth=true
-      if(u.hostname.endsWith('.map.naver.net')&&r.request().resourceType()==='image'&&!u.pathname.includes('style'))tiles++
+      if(['nrbe.map.naver.net','nrbe.pstatic.net'].includes(u.hostname)&&r.request().resourceType()==='image')tiles++
     })
     await page.goto(root,{waitUntil:'domcontentloaded'})
     await page.waitForSelector('.ev-map-pin',{timeout:60000})
-    await page.waitForFunction(()=>[...document.querySelectorAll('#map img')].some(n=>n.naturalWidth>=200&&n.src.includes('.map.naver.net/')),null,{timeout:15000}).catch(()=>{})
+    const loaded=await page.waitForFunction(()=>[...document.querySelectorAll('#map img')].some(n=>n.complete&&n.naturalWidth>=200&&['nrbe.map.naver.net','nrbe.pstatic.net'].includes(new URL(n.src).hostname)),null,{timeout:25000}).catch(()=>null)
     const provider=await page.locator('#map').getAttribute('data-map-provider')
     const count=await page.locator('.ev-map-pin').count()
     console.log(width,provider,'auth',auth,'tiles',tiles,'markers',count)
     await page.screenshot({path:'.cache/screen-'+width+'.png'})
-    if(provider!=='naver'||!auth||!tiles)passed=false
+    if(provider!=='naver'||!auth||!tiles||!loaded){
+      console.log('Map diagnostics',Array.from(diagnostics),await page.locator('#map img').evaluateAll(ns=>Array.from(new Set(ns.map(n=>new URL(n.src,location.href).hostname+' '+n.naturalWidth)))))
+      passed=false
+    }
     const live=page.waitForResponse(r=>r.url().startsWith(root+'/api/status?'),{timeout:30000})
     await page.locator('.station-name').first().evaluate(el=>el.click())
     const response=await live
