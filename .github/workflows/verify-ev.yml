@@ -1,0 +1,32 @@
+name: EV browser checks
+on:
+  push:
+    branches: ['verify/ev-browser-20261225']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --prefix .cache/ad-browser --no-save --no-package-lock playwright@1.64.1
+      - run: .cache/ad-browser/node_modules/.bin/playwright install chromium
+      - run: |
+          rc=0
+          for suite in ads markers map-focus; do
+            node scripts/verify-$suite-browser.mjs > "$suite.log" 2>&1 &
+            eval "pid_${suite//-/_}=$!"
+          done
+          for suite in ads markers map-focus; do
+            eval "pid=\$pid_${suite//-/_}"
+            wait "$pid" || rc=1
+            echo "$suite"
+            cat "$suite.log"
+          done
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: verification/

@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
 const {chromium}=await import(pathToFileURL(resolve('.cache/ad-browser/node_modules/playwright/index.mjs')));
-const base=process.env.DEPLOYMENT_URL||'https://softm.github.io/evchargingstation/';
+const base=(process.env.DEPLOYMENT_URL||'https://ev.softm.net/').replace(/^http:\/\/ev\.softm\.net\//,'https://ev.softm.net/');
 const out=resolve('verification/map-focus');
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true});
@@ -27,10 +27,10 @@ async function drag(page,selector,deltaY){
 
 try{
   for(const viewport of [{width:390,height:844},{width:320,height:700}]){
-    const context=await browser.newContext({viewport});
+    const context=await browser.newContext({viewport,reducedMotion:'reduce'});
     const page=await context.newPage();
     const errors=[];
-    page.on('pageerror',error=>{if(error.stack?.includes('/evchargingstation/js/'))errors.push(error.message);});
+    page.on('pageerror',error=>{if(error.stack?.includes(new URL('js/',base).href))errors.push(error.message);});
     const name=`${viewport.width}x${viewport.height}`;
     try{
       await page.goto(`${base}?region=11&sort=name&lat=37.5665&lng=126.978&z=15`,{waitUntil:'domcontentloaded'});
@@ -40,10 +40,16 @@ try{
       assert.equal(await page.locator('.search-panel').isVisible(),true);
       assert.equal(await page.locator('.map-focus-dock').isVisible(),true);
 
-      const target=await page.evaluate(()=>[...document.querySelectorAll('.ev-map-pin')].find(pin=>{
-        const b=pin.getBoundingClientRect(),map=document.querySelector('#map')?.getBoundingClientRect();
-        return map&&b.left>map.left+20&&b.right<map.right-20&&b.top>map.top+80&&b.bottom<map.bottom-80;
-      })?.dataset.stationId);
+      const target=await (await page.waitForFunction(()=>{
+       const map=document.querySelector('#map').getBoundingClientRect();
+       const points=[...document.querySelectorAll('.ev-map-pin')].map(pin=>{
+         const b=pin.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+         if(b.left<map.left+5||b.right>map.right-5||b.top<map.top+5||b.bottom>map.bottom-5||
+           document.elementFromPoint(x,y)?.closest('.ev-map-pin')!==pin)return null;
+         return {id:pin.dataset.stationId,d:Math.hypot(x-map.left-map.width/2,y-map.top-map.height/2)};
+       }).filter(Boolean);
+       return points.sort((a,b)=>a.d-b.d)[0]?.id;
+      })).jsonValue();
       assert.ok(target,'a selectable marker must be visible');
       await page.locator(`.ev-map-pin[data-station-id=${JSON.stringify(target)}]`).click();
       await page.locator('#stationDialog[open]').waitFor();
