@@ -38,8 +38,11 @@ try {
    },viewport.width<761);
    assert.equal(geometry.overflow,false);assert.ok(geometry.contentBottom<=geometry.adTop+1,'reserved ad space prevents overlap');
    await page.screenshot({path:resolve(out,`ads-${name}.png`)});
-   const list=page.locator('#listContent'),rect=await list.boundingBox();
-   await page.mouse.move(rect.x+rect.width/2,rect.y+Math.min(120,rect.height/2));await page.mouse.wheel(0,650);
+   const list=page.locator('#listContent');
+   await page.waitForFunction(()=>{const n=document.querySelector('#listContent'),r=n.getBoundingClientRect();return n.scrollHeight>n.clientHeight&&n.contains(document.elementFromPoint(r.x+r.width/2,r.y+Math.min(120,r.height/2)));});
+   const rect=await list.boundingBox();
+   await page.mouse.move(rect.x+rect.width/2,rect.y+Math.min(120,rect.height/2));await page.mouse.wheel(0,330);
+   await page.waitForFunction(()=>document.querySelector('#listContent').scrollTop>0);
    await page.waitForFunction(()=>{const id=document.querySelector('.station-card.selected')?.dataset.stationId;return id&&id===document.querySelector('.ev-map-pin.is-selected')?.dataset.stationId;},null,{timeout:15000});
    assert.equal(await page.locator('#bottomAdPanel').isVisible(),false,'reading temporarily collapses bottom');
    await page.screenshot({path:resolve(out,`ads-inline-${name}.png`)});

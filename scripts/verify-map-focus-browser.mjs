@@ -13,6 +13,10 @@ const results=[];
 
 async function state(page,value){
   await page.waitForFunction(expected=>document.querySelector('#appLayout')?.dataset.mapFocusState===expected,value);
+  await page.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    await Promise.allSettled([...document.querySelectorAll('#stationDialog,#results')].flatMap(n=>n.getAnimations().map(a=>a.finished)));
+  });
 }
 async function drag(page,selector,deltaY){
   const handle=page.locator(selector);
