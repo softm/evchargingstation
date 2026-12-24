@@ -25,7 +25,17 @@ try{
     })
     await page.goto(root,{waitUntil:'domcontentloaded'})
     await page.waitForSelector('.ev-map-pin',{timeout:60000})
-    const loaded=await page.waitForFunction(()=>[...document.querySelectorAll('#map img')].some(n=>n.complete&&n.naturalWidth>=200&&['nrbe.map.naver.net','nrbe.pstatic.net'].includes(new URL(n.src).hostname)),null,{timeout:25000}).catch(()=>null)
+    const loaded=await page.waitForFunction(()=>{
+      const map=document.querySelector('#map'),rect=map.getBoundingClientRect()
+      const tiles=[...map.querySelectorAll('img')].filter(n=>n.complete&&n.naturalWidth>=200&&
+        ['nrbe.map.naver.net','nrbe.pstatic.net'].includes(new URL(n.src,location.href).hostname))
+        .map(n=>n.getBoundingClientRect())
+      const points=[.06,.25,.5,.75,.94]
+      return rect.width>100&&rect.height>100&&points.every(x=>points.every(y=>{
+        const px=rect.left+rect.width*x,py=rect.top+rect.height*y
+        return tiles.some(b=>b.left<=px&&b.right>=px&&b.top<=py&&b.bottom>=py)
+      }))
+    },null,{timeout:35000}).catch(()=>null)
     const provider=await page.locator('#map').getAttribute('data-map-provider')
     const count=await page.locator('.ev-map-pin').count()
     console.log(width,provider,'auth',auth,'tiles',tiles,'markers',count)
