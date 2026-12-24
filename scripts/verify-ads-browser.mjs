@@ -38,6 +38,7 @@ try {
    },viewport.width<761);
    assert.equal(geometry.overflow,false);assert.ok(geometry.contentBottom<=geometry.adTop+1,'reserved ad space prevents overlap');
    await page.screenshot({path:resolve(out,`ads-${name}.png`)});
+   await page.locator('.ev-map-pin').first().waitFor({state:'attached',timeout:90000});
    const list=page.locator('#listContent'),rect=await list.boundingBox();
    await page.mouse.move(rect.x+rect.width/2,rect.y+Math.min(120,rect.height/2));await page.mouse.wheel(0,650);
    await page.waitForFunction(()=>{const id=document.querySelector('.station-card.selected')?.dataset.stationId;return id&&id===document.querySelector('.ev-map-pin.is-selected')?.dataset.stationId;},null,{timeout:15000});
@@ -67,7 +68,7 @@ try {
    await page.waitForFunction(()=>document.querySelector('#resultCount')?.textContent==='0');
    assert.equal(await page.locator('.adfit-banner[data-after-station]:visible').count(),0);
    // Continue in preview so deployment verification never creates real impressions.
-   await search.fill('');await page.waitForFunction(()=>Number(document.querySelector('#resultCount')?.textContent)>0);
+   await search.fill('');await page.waitForFunction(()=>Number(document.querySelector('#resultCount')?.textContent.replaceAll(',', ''))>0);
    if(viewport.width<761){
     await page.locator('[data-focus-action="list"]').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='list-sheet');
