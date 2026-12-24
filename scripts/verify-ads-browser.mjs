@@ -42,6 +42,11 @@ try {
    await page.waitForFunction(()=>{const n=document.querySelector('#listContent'),r=n.getBoundingClientRect();return n.scrollHeight>n.clientHeight&&n.contains(document.elementFromPoint(r.x+r.width/2,r.y+Math.min(120,r.height/2)));});
    const rect=await list.boundingBox();
    await page.mouse.move(rect.x+rect.width/2,rect.y+Math.min(120,rect.height/2));await page.mouse.wheel(0,330);
+   if(viewport.width<761){
+     await page.waitForFunction(()=>document.querySelector('#bottomAdPanel').hidden);
+     await list.hover();
+     await page.mouse.wheel(0,280);
+   }
    await page.waitForFunction(()=>document.querySelector('#listContent').scrollTop>0);
    await page.waitForFunction(()=>{const id=document.querySelector('.station-card.selected')?.dataset.stationId;return id&&id===document.querySelector('.ev-map-pin.is-selected')?.dataset.stationId;},null,{timeout:15000});
    assert.equal(await page.locator('#bottomAdPanel').isVisible(),false,'reading temporarily collapses bottom');

@@ -242,3 +242,13 @@
 @media(prefers-reduced-motion:reduce){
   .station-dialog,.results{transition:none!important}
 }
+
+@media(max-width:760px){
+  body.map-focus-enabled [data-map-focus-state="expanded-tools"] .map-focus-advanced{flex-direction:row}
+  body.map-focus-enabled[data-map-focus-state="expanded-tools"] .station-dialog[open]{
+    max-height:calc(100dvh - 216px - env(safe-area-inset-top))
+  }
+}
+@media(max-width:760px) and (max-height:560px){
+  body.map-focus-enabled[data-map-focus-state="expanded-tools"] .station-dialog[open]{max-height:calc(100dvh - 164px - env(safe-area-inset-top))}
+}
