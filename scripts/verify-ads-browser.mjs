@@ -4,15 +4,15 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const {chromium}=await import(pathToFileURL(resolve('.cache/ad-browser/node_modules/playwright/index.mjs')));
-const base=process.env.DEPLOYMENT_URL||'https://softm.github.io/evchargingstation/';
+const base=(process.env.DEPLOYMENT_URL||'https://ev.softm.net/').replace(/^http:\/\/ev\.softm\.net\//,'https://ev.softm.net/');
 const out=resolve('verification/ads');await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true});const results=[];
 const isAdRequest=url=>/^https:\/\/(?:[^/]*adfit\.|[^/]*kas\.kakao|t1\.(?:kakaocdn|daumcdn)\.net\/kas\/)/i.test(url);
 try {
  for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:320,height:844}]){
-  const context=await browser.newContext({viewport});const page=await context.newPage();
+  const context=await browser.newContext({viewport,reducedMotion:'reduce'});const page=await context.newPage();
   const adRequests=[],errors=[];page.on('request',r=>{if(isAdRequest(r.url()))adRequests.push(r.url());});
-  page.on('pageerror',e=>{if(e.stack?.includes('/evchargingstation/js/'))errors.push(e.message);});
+  page.on('pageerror',e=>{if(e.stack?.includes(new URL('js/',base).href))errors.push(e.message);});
   const name=`${viewport.width}x${viewport.height}`;
   try {
    await page.goto(`${base}?region=11&sort=name&ad-preview=1`,{waitUntil:'domcontentloaded'});
@@ -25,10 +25,10 @@ try {
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='list-sheet');
    }
    assert.equal(await page.locator('.station-card').count(),60);
-   assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),1);
+   assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),3);
    const placement=await page.locator('.adfit-banner[data-after-station]').evaluateAll(slots=>slots.map(s=>({position:Number(s.dataset.afterStation),width:s.getBoundingClientRect().width,hidden:s.hidden})));
-   assert.deepEqual(placement.map(s=>s.position),[6]);
-   if(viewport.width>320)assert.equal(placement.filter(s=>!s.hidden).length,1);
+   assert.deepEqual(placement.map(s=>s.position),[6,12,18]);
+   if(viewport.width>320)assert.equal(placement.filter(s=>!s.hidden).length,3);
    assert.ok(placement.every(s=>s.hidden||s.width>=320),'never crop a creative on narrow screens');
    assert.equal(await page.locator('#bottomAdPanel').isVisible(),true);
    const geometry=await page.evaluate(mobile=>{
@@ -74,7 +74,7 @@ try {
    }
    await page.getByRole('button',{name:/충전소 더 보기/}).click();
    await page.waitForFunction(()=>document.querySelectorAll('.station-card').length===120);
-   assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),1,'more results keep the same issued placement');
+   assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),3,'more results keep the same issued placement');
    if(viewport.width<761){
     await page.locator('.list-sheet-close').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='map-browse');
@@ -86,7 +86,7 @@ try {
    await page.mouse.move(mapBox.x+mapBox.width*0.6+40,mapBox.y+mapBox.height*0.6+25,{steps:8});await page.mouse.up();
    await page.waitForFunction(()=>document.querySelector('#regionSelect').value==='auto');
    assert.equal(adRequests.length,0);assert.deepEqual(errors,[]);
-   results.push({viewport,pass:true,adRequests:0,checks:['6th-card slot','bottom default-open/reserve/collapse/session','welcome Escape/session','scroll selection and marker','marker click and detail','mobile map/list','empty results','more results','map zoom and drag','preview zero SDK']});
+   results.push({viewport,pass:true,adRequests:0,checks:['6/12/18 slots','bottom default-open/reserve/collapse/session','welcome Escape/session','scroll selection and marker','marker click and detail','mobile map/list','empty results','more results','map zoom and drag','preview zero SDK']});
   } catch(error){await page.screenshot({path:resolve(out,`failure-${name}.png`)}).catch(()=>{});throw error;}
   finally{await context.close();}
  }
