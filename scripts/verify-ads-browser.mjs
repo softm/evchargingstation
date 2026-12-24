@@ -39,8 +39,20 @@ try {
    assert.equal(geometry.overflow,false);assert.ok(geometry.contentBottom<=geometry.adTop+1,'reserved ad space prevents overlap');
    await page.screenshot({path:resolve(out,`ads-${name}.png`)});
    await page.locator('.ev-map-pin').first().waitFor({state:'attached',timeout:90000});
-   const list=page.locator('#listContent'),rect=await list.boundingBox();
-   await page.mouse.move(rect.x+rect.width/2,rect.y+Math.min(120,rect.height/2));await page.mouse.wheel(0,650);
+   const list=page.locator('#listContent');
+   // Recompute the hit target after layout changes. A wheel dispatch alone
+   // does not guarantee that Chromium actually scrolled the results.
+   await list.waitFor({state:'visible'});
+   for (const fraction of [0.5,0.25,0.75]) {
+    const rect=await list.boundingBox();
+    assert.ok(rect && rect.height>0);
+    await list.hover({position:{x:rect.width*fraction,y:rect.height/2}});
+    await page.mouse.wheel(0,650);
+    const moved=await page.waitForFunction(()=>document.querySelector('#listContent').scrollTop>0,null,{timeout:2000})
+     .catch(error=>{if(error.name!=='TimeoutError')throw error;return null;});
+    if(moved)break;
+   }
+   assert.ok(await list.evaluate(node=>node.scrollTop>0),`wheel must scroll results at ${name}`);
    await page.waitForFunction(()=>{const id=document.querySelector('.station-card.selected')?.dataset.stationId;return id&&id===document.querySelector('.ev-map-pin.is-selected')?.dataset.stationId;},null,{timeout:15000});
    assert.equal(await page.locator('#bottomAdPanel').isVisible(),false,'reading temporarily collapses bottom');
    await page.screenshot({path:resolve(out,`ads-inline-${name}.png`)});
