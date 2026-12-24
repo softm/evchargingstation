@@ -242,3 +242,17 @@
 @media(prefers-reduced-motion:reduce){
   .station-dialog,.results{transition:none!important}
 }
+
+/* Keep map actions above the expanded detail, including shorter screens. */
+@media(max-width:760px){
+  body.map-focus-enabled[data-map-focus-state="expanded-tools"] .search-panel :is(.select-row,.filter-chips){display:none}
+  body.map-focus-enabled[data-map-focus-state="expanded-tools"] .map-focus-advanced{
+    top:calc(66px + env(safe-area-inset-top));flex-direction:row
+  }
+  body.map-focus-enabled[data-map-focus-state="expanded-tools"] .map-topbar{
+    top:calc(66px + env(safe-area-inset-top))
+  }
+  body.map-focus-enabled[data-map-focus-state="expanded-tools"] .ev-map-tools{
+    top:calc(66px + env(safe-area-inset-top))!important;left:62px!important;display:flex!important;flex-direction:row
+  }
+}

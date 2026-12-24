@@ -39,7 +39,7 @@ export function centeredListStation(scroller) {
 }
 
 /** Only a user scroll can select. Programmatic card reveals must not loop back. */
-export function bindListScrollSelection(scroller, onSelect, {schedule = setTimeout, cancel = clearTimeout, onIntent = () => {}} = {}) {
+export function bindListScrollSelection(scroller, onSelect, {schedule = setTimeout, cancel = clearTimeout, onIntent = () => {}, onUserScroll = () => {}} = {}) {
   let active = false, timer;
   const stop = () => { active = false; cancel(timer); };
   const intent = event => {
@@ -50,6 +50,7 @@ export function bindListScrollSelection(scroller, onSelect, {schedule = setTimeo
   const scroll = () => {
     cancel(timer);
     if (!active) return;
+    onUserScroll();
     timer = schedule(()=>{ if (active) { const id = centeredListStation(scroller); if (id) onSelect(id); } },180);
   };
   for (const type of ['wheel','touchstart','pointerdown','keydown']) scroller.addEventListener(type,intent,{passive:true});
