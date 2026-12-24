@@ -1,0 +1,19 @@
+name: Verify EV labels
+on:
+  push:
+    branches: [verify/ev-labels-1225]
+permissions:
+  contents: read
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --prefix .cache/ad-browser --no-save --no-package-lock playwright@1.64.1
+      - run: .cache/ad-browser/node_modules/.bin/playwright install chromium
+      - run: node scripts/verify-markers-browser.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marker-results
+          path: verification/markers/
