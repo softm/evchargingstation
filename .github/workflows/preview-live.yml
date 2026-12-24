@@ -1,0 +1,53 @@
+name: EV local preview verification
+on:
+  push:
+    branches: [feature/preview-map-0427]
+    paths: ['preview/**', '.github/workflows/preview-live.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/checkout@v4
+        with:
+          repository: softm/hannun-map-web
+          ref: c5bff5e227e5a5395547c4c13c6a85b2c1b48990
+          path: .cache/common
+          persist-credentials: false
+      - run: |
+          npm ci --prefix services/status-api --ignore-scripts --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          node services/status-api/scripts/build-registry.mjs --preview
+          node preview/build.mjs .cache/common --live
+          node preview/cert.mjs
+      - name: Verify station status and map on loopback only
+        env:
+          PUBLIC_NAVER_MAP_CLIENT_ID: ${{ vars.PUBLIC_NAVER_MAP_CLIENT_ID }}
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: |
+          export NODE_EXTRA_CA_CERTS="$PWD/.cache/localhost.crt"
+          export PREVIEW_SPKI=$(openssl x509 -in .cache/localhost.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)
+          node preview/serve.mjs &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          unset DATA_GO_KR_SERVICE_KEY
+          curl -fsS --retry 5 --retry-connrefused --cacert .cache/localhost.crt https://localhost:4187/api/health >/dev/null
+          node preview/verify-live.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ev-map-preview
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            .cache/ev-map-preview.html
+            .cache/screen-*.png
+          retention-days: 7

@@ -2,7 +2,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 
 // Only a registry of actual, published stations can spend an upstream API call.
-const base = new URL('https://softm.github.io/evchargingstation/data/');
+const base = new URL(process.argv.includes('--preview') ? 'https://ev.softm.net/data/' : 'https://softm.github.io/evchargingstation/data/');
 async function read(url,limit) {
   const res = await fetch(url,{signal:AbortSignal.timeout(30000),redirect:'error'});
   if (!res.ok) throw new Error('Published inventory unavailable');
