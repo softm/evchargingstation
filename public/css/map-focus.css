@@ -256,3 +256,6 @@
     top:calc(66px + env(safe-area-inset-top))!important;left:62px!important;display:flex!important;flex-direction:row
   }
 }
+@media(max-width:335px){
+  body.map-focus-enabled [data-map-focus-state^="list-sheet"] .results{border-inline:0}
+}
