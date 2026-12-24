@@ -1,4 +1,4 @@
-const CACHE_NAME='hannun-pwa-shell-20261119';
+const CACHE_NAME='hannun-pwa-shell-20261225';
 const ROOT='./';
 const isRuntimeData=url=>url.pathname.includes('/data/')||url.pathname.includes('/api/')||url.pathname.includes('/auth/')||/\.(?:json|csv|gz|zip)(?:$|\?)/i.test(url.href);
 const sameOriginStatic=value=>{try{const url=new URL(value,self.location.href);return url.origin===self.location.origin&&!isRuntimeData(url);}catch{return false;}};
@@ -14,7 +14,7 @@ self.addEventListener('fetch',event=>{
  const request=event.request;if(request.method!=='GET')return;
  const url=new URL(request.url);if(url.origin!==self.location.origin||isRuntimeData(url))return;
  if(request.mode==='navigate'){
-  event.respondWith(fetch(request).then(response=>{if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put(ROOT,response.clone()));return response;}).catch(()=>caches.match(request).then(hit=>hit||caches.match(ROOT))));return;
+  event.respondWith(fetch(request).then(response=>{if(response.ok && url.pathname===new URL(ROOT,self.location.href).pathname && !url.search){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(ROOT,copy))};return response;}).catch(()=>caches.match(request).then(hit=>hit||caches.match(ROOT))));return;
  }
  event.respondWith(caches.match(request).then(cached=>{const refresh=fetch(request).then(response=>{if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put(request,response.clone()));return response;});if(cached){refresh.catch(()=>{});return cached;}return refresh;}));
 });
