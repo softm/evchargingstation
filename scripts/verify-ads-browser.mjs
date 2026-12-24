@@ -20,7 +20,7 @@ try {
    await page.locator('#welcomeAdDialog[open]').waitFor();
    await page.screenshot({path:resolve(out,`welcome-${name}.png`)});
    await page.keyboard.press('Escape');await page.locator('#welcomeAdDialog').waitFor({state:'hidden'});
-   if(viewport.width<761 && await page.locator('[data-focus-action="list"]').isVisible()){
+   if(viewport.width<761){
     await page.locator('[data-focus-action="list"]').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='list-sheet');
    }
@@ -53,7 +53,7 @@ try {
    await page.screenshot({path:resolve(out,`ads-inline-${name}.png`)});
    const selected=await page.locator('.station-card.selected').getAttribute('data-station-id');
    if(viewport.width<761){
-    await page.locator('.list-sheet-close').click();
+    await page.getByRole('button',{name:'지도로 돌아가기',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='map-browse');
    }
    await page.locator('.ev-map-pin.is-selected').click();
@@ -84,7 +84,7 @@ try {
    await page.waitForFunction(()=>document.querySelectorAll('.station-card').length===120);
    assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),3,'more results keep the same issued placement');
    if(viewport.width<761){
-    await page.locator('.list-sheet-close').click();
+    await page.getByRole('button',{name:'지도로 돌아가기',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='map-browse');
    }
    await page.getByRole('button',{name:'지도 확대',exact:true}).click();
