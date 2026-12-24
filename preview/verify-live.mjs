@@ -6,7 +6,7 @@ const root='https://localhost:4187'
 const endpoint=root+'/api/status?stationId=SE000014&region=11'
 let status=await fetch(endpoint),data=await status.json()
 if(data.code==='NETWORK_ERROR'){
-  await new Promise(resolve=>setTimeout(resolve,6000))
+  await new Promise(resolve=>setTimeout(resolve,61000))
   status=await fetch(endpoint)
   data=await status.json()
 }
