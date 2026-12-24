@@ -3,10 +3,15 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {validateLiveStatus} from '../public/js/live-status.js'
 const root='https://localhost:4187'
-const status=await fetch(root+'/api/status?stationId=SZBA0017&region=11')
-const data=await status.json()
+const endpoint=root+'/api/status?stationId=SE000014&region=11'
+let status=await fetch(endpoint),data=await status.json()
+if(data.code==='NETWORK_ERROR'){
+  await new Promise(resolve=>setTimeout(resolve,6000))
+  status=await fetch(endpoint)
+  data=await status.json()
+}
 if(status.ok){
-  validateLiveStatus(data,{id:'SZBA0017',regionCode:'11'})
+  validateLiveStatus(data,{id:'SE000014',regionCode:'11'})
   console.log('Seoul station live response',data.observedAt,data.chargers.length)
 }else console.log('Station check',status.status,data.code)
 const browser=await chromium.launch({channel:'chrome',args:['--ignore-certificate-errors-spki-list='+process.env.PREVIEW_SPKI]})
@@ -45,10 +50,10 @@ try{
       passed=false
     }
     const live=page.waitForResponse(r=>r.url().startsWith(root+'/api/status?'),{timeout:30000})
-    await page.locator('.station-name').first().evaluate(el=>el.click())
+    await page.locator('.station-name[data-id="SE000014"]').first().evaluate(el=>el.click())
     const response=await live
     const result=await response.json()
-    if(!response.ok){console.log('Detail status',result.code);passed=false}
+    if(!response.ok()){console.log('Detail status',result.code);passed=false}
     else {
       const query=new URL(response.url()).searchParams
       validateLiveStatus(result,{id:query.get('stationId'),regionCode:query.get('region')})
