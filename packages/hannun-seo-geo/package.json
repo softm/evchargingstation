@@ -1,0 +1,9 @@
+{
+  "name": "@softm/hannun-seo-geo",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./index.mjs",
+  "files": ["index.mjs", "README.md"],
+  "engines": {"node": ">=22"},
+  "scripts": {"test": "node --test test.mjs"}
+}

@@ -12,6 +12,7 @@ const base = new URL(rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`);
 if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
   throw new Error('Deployment URL must be a public HTTP(S) path without credentials or query parameters.');
 }
+if (base.hostname==='ev.softm.net') base.protocol='https:';
 const expectedRevision = process.env.EXPECTED_REVISION || '';
 const attempts = Number(process.env.DEPLOYMENT_CHECK_ATTEMPTS || 8);
 if (!Number.isInteger(attempts) || attempts < 1 || attempts > 12) throw new Error('Invalid retry count.');
@@ -98,6 +99,34 @@ async function verify() {
     }
   }
   if (manifest.mode === 'unconfigured') console.warn('Site is published; official data remains unconfigured.');
+  if(base.origin==='https://ev.softm.net'){
+    const [sitemap,robots,guide,regions,guideText]=await Promise.all(
+      ['sitemap.xml','robots.txt','guide/','region/','llms.txt'].map(resource=>get(resource))
+    );
+    const locs=xml=>[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+    const urls=[];
+    if(sitemap.includes('<sitemapindex')){
+      for(const url of locs(sitemap)){
+        if(!url.startsWith(base.href)||!/^sitemap-\d+\.xml$/.test(url.slice(base.href.length)))throw Error('Unexpected sitemap shard');
+        urls.push(...locs(await get(url)));
+      }
+    }else urls.push(...locs(sitemap));
+    if(!urls.length||new Set(urls).size!==urls.length||urls.some(url=>!url.startsWith(base.href))||
+       !robots.includes('Sitemap: '+base.href+'sitemap.xml')||!guideText.includes(base.href+'guide/'))
+      throw Error('Published SEO discovery files do not match the production domain');
+    const checkPage=(content,route,type)=>{
+      const blocks=[...content.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+      if(!content.includes('rel="canonical" href="'+base.href+route+'"')||
+         !blocks.some(m=>JSON.parse(m[1])['@type']===type)) throw Error('SEO verification failed: '+route);
+    };
+    checkPage(html,'','WebSite');
+    checkPage(guide,'guide/','FAQPage');
+    checkPage(regions,'region/','BreadcrumbList');
+    const entry=urls.find(url=>url.startsWith(base.href+'region/')&&url!==base.href+'region/');
+    if(manifest.totalStations>0 && manifest.mode!=='demo' && !entry) throw Error('Missing regional pages');
+    if(entry) checkPage(await get(entry),entry.slice(base.href.length),'ItemList');
+    console.log('Published SEO URLs:',urls.length,'origin:',base.origin);
+  }
   console.log(JSON.stringify({ url: base.href, sourceRevision: build.sourceRevision, dataMode: manifest.mode,
     stations: manifest.totalStations, chargers: manifest.totalChargers,
     tariffs: fees.operators.length, feeMode: fees.mode,
