@@ -25,7 +25,7 @@ jobs:
       - run: |
           npm ci --prefix services/status-api --ignore-scripts --no-audit --no-fund
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
-          node services/status-api/scripts/build-registry.mjs
+          node services/status-api/scripts/build-registry.mjs --preview
           node preview/build.mjs .cache/common --live
           node preview/cert.mjs
       - name: Verify station status and map on loopback only
