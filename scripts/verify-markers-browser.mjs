@@ -33,8 +33,13 @@ try {
     if(zoom===13)assert.equal(state.width,12);
     if(zoom===14)assert.equal(state.width,26);
     if(zoom>=16){
-     const level=zoom>=18?'2':'1';
-     await page.waitForFunction(l=>[...document.querySelectorAll('.ev-map-pin-label')].some(n=>!n.hidden&&n.dataset.labelLevel===l),level);
+     // Dense maps can use shorter labels to avoid overlapping controls or pins.
+     const levels=await (await page.waitForFunction(()=>{
+      const visible=[...document.querySelectorAll('.ev-map-pin-label:not([hidden])')].filter(n=>n.getClientRects().length);
+      return visible.length && visible.map(n=>Number(n.dataset.labelLevel));
+     })).jsonValue();
+     assert.ok(levels.every(l=>Number.isInteger(l)&&l>=0&&l<=(zoom>=18?2:1)));
+     state.labelLevels=[...new Set(levels)];
     }
     stages.push({zoom,scale,...state});
     if([13,14,16,18].includes(zoom))await page.screenshot({path:resolve(out,`zoom-${zoom}-${name}.png`)});
@@ -54,9 +59,31 @@ try {
    await page.locator('#stationDialog[open]').waitFor();
    assert.equal(await page.locator('.ev-map-pin.is-selected').getAttribute('data-station-id'),target);
    assert.equal(await page.locator('.station-card.selected').getAttribute('data-station-id'),target);
+   // In isolation, the same production marker must show the full expected
+   // content at each zoom, irrespective of nearby stations or their status.
+   const station=await page.locator('.ev-map-pin.is-selected .ev-map-label-title').textContent();
+   assert.ok(station.trim());
+   const sparse=new URL(base);
+   sparse.search=new URLSearchParams({region:'11',sort:'name',q:station,lat:'37.5665',lng:'126.978',z:'16'});
+   await page.goto(sparse.href,{waitUntil:'domcontentloaded'});
+   await page.locator('.ev-map-pin').first().waitFor({state:'attached',timeout:90000});
+   if(viewport.width<761 && await page.getByRole('button',{name:'지도로 돌아가기',exact:true}).isVisible()){
+    await page.getByRole('button',{name:'지도로 돌아가기',exact:true}).click();
+    await page.waitForFunction(()=>document.body.dataset.mapFocusState==='map-browse');
+   }
+   for(const zoom of [16,17,18]){
+    if(zoom>16)await page.getByRole('button',{name:'지도 확대',exact:true}).click();
+    await page.waitForFunction(({level,id})=>{
+     const pin=document.querySelector('.ev-map-pin[data-station-id="'+CSS.escape(id)+'"]');
+     const label=pin?.querySelector('.ev-map-pin-label');
+     const line=label?.querySelector(level==='2'?'.ev-map-label-detail':'.ev-map-label-context');
+     return label && !label.hidden && label.dataset.labelLevel===level && line?.getClientRects().length>0;
+    },{id:target,level:zoom===18?'2':'1'});
+   }
    assert.deepEqual(errors,[]);results.push({viewport,pass:true,stages});
   }catch(error){await page.screenshot({path:resolve(out,`failure-${name}.png`)}).catch(()=>{});throw error;}
   finally{await context.close();}
  }
  await writeFile(resolve(out,'result.json'),JSON.stringify({pass:true,results},null,2));console.log(JSON.stringify({pass:true,results}));
 }finally{await browser.close();}
+
