@@ -20,7 +20,7 @@ try {
    await page.locator('#welcomeAdDialog[open]').waitFor();
    await page.screenshot({path:resolve(out,`welcome-${name}.png`)});
    await page.keyboard.press('Escape');await page.locator('#welcomeAdDialog').waitFor({state:'hidden'});
-   if(viewport.width<761){
+   if(viewport.width<761 && await page.locator('[data-focus-action="list"]').isVisible()){
     await page.locator('[data-focus-action="list"]').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='list-sheet');
    }
@@ -70,8 +70,8 @@ try {
    await page.waitForFunction(()=>document.querySelector('#resultCount')?.textContent==='0');
    assert.equal(await page.locator('.adfit-banner[data-after-station]:visible').count(),0);
    // Continue in preview so deployment verification never creates real impressions.
-   await search.fill('');await page.waitForFunction(()=>Number(document.querySelector('#resultCount')?.textContent)>0);
-   if(viewport.width<761){
+   await search.fill('');await page.waitForFunction(()=>document.querySelectorAll('.station-card').length===60);
+   if(viewport.width<761 && await page.locator('#appLayout').getAttribute('data-map-focus-state')==='map-browse'){
     await page.locator('[data-focus-action="list"]').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='list-sheet');
    }

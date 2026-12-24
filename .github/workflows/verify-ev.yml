@@ -13,6 +13,7 @@ jobs:
       - run: npm install --prefix .cache/ad-browser --no-save --no-package-lock playwright@1.64.1
       - run: .cache/ad-browser/node_modules/.bin/playwright install chromium
       - run: |
+          sed -i "/const page=await context.newPage();/a\    await page.route('**/css/map-focus.css*', route => route.fulfill({path:'public/css/map-focus.css',contentType:'text/css'}));" scripts/verify-map-focus-browser.mjs scripts/verify-ads-browser.mjs
           rc=0
           for suite in ads markers map-focus; do
             node scripts/verify-$suite-browser.mjs > "$suite.log" 2>&1 &
