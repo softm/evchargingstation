@@ -69,7 +69,7 @@ const body=load('public/index.html').split('<body>')[1].split('</body>')[0]
 mkdirSync('.cache',{recursive:true})
 const production='https://softm.github.io/evchargingstation/'
 const setup=live?'<script>'+load('public/config.js')+`
-window.EV_CONFIG={...window.EV_CONFIG,dataBaseUrl:'${production}data/',statusApiBaseUrl:['http://127.0.0.1:4187','http://localhost:4187'].includes(location.origin)?'/api':window.EV_CONFIG.statusApiBaseUrl,naverMapClientId:location.protocol==='file:'?'':window.EV_CONFIG.naverMapClientId}
+window.EV_CONFIG={...window.EV_CONFIG,dataBaseUrl:'${production}data/',statusApiBaseUrl:['https://127.0.0.1:4187','https://localhost:4187'].includes(location.origin)?'/api':window.EV_CONFIG.statusApiBaseUrl,naverMapClientId:location.protocol==='file:'?'':window.EV_CONFIG.naverMapClientId}
 </script>`:''
 const remote=live?' https://unpkg.com https://*.naver.com https://*.pstatic.net https://*.naver.net':''
 writeFileSync(live?'.cache/ev-map-preview.html':'.cache/ev-preview.html',`<!doctype html><html lang="ko"><meta charset="utf-8">

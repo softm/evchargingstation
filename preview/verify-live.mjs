@@ -2,14 +2,14 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {validateLiveStatus} from '../public/js/live-status.js'
-const root='http://localhost:4187'
+const root='https://localhost:4187'
 const status=await fetch(root+'/api/status?stationId=SZBA0017&region=11')
 const data=await status.json()
 if(status.ok){
   validateLiveStatus(data,{id:'SZBA0017',regionCode:'11'})
   console.log('Seoul station live response',data.observedAt,data.chargers.length)
 }else console.log('Station check',status.status,data.code)
-const browser=await chromium.launch({channel:'chrome'})
+const browser=await chromium.launch({channel:'chrome',args:['--ignore-certificate-errors-spki-list='+process.env.PREVIEW_SPKI]})
 let passed=status.ok
 try{
   for(const width of [1360,390]){
