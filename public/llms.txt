@@ -1,0 +1,11 @@
+# 충전한눈
+
+> 한국환경공단 공공데이터를 이용해 국내 전기차 충전소와 충전기 정보를 제공하는 민간 서비스입니다.
+
+- [충전소 지도](https://ev.softm.net/)
+- [지역별 충전소](https://ev.softm.net/region/)
+- [충전기 선택, 이용 제한과 요금 안내](https://ev.softm.net/guide/)
+- [수집 현황과 확인 시각](https://ev.softm.net/data-status.html)
+- [한국환경공단 원자료](https://www.data.go.kr/data/15076352/openapi.do)
+
+지역 목록은 시설 정보입니다. 충전 대기는 예약이나 도착 시 이용을 보장하지 않습니다. 충전기별 마지막 확인 시각, 운영사 요금과 주차 조건을 확인하세요.
