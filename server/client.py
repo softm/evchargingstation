@@ -249,6 +249,7 @@ class OpenDataClient:
         page_size: int = 9999,
         timeout: int = 30,
         retries: int = 2,
+        network_retry_timeout: int | None = None,
         opener: Callable[..., Any] = urlopen,
         clock: Callable[[], datetime] = utcnow,
         sleeper: Callable[[float], None] = time.sleep,
@@ -265,6 +266,7 @@ class OpenDataClient:
         self.budget = budget or CallBudget()
         self.page_size = page_size
         self.timeout = timeout
+        self.network_retry_timeout = network_retry_timeout
         self.retries = retries
         self.opener = opener
         self.clock = clock
@@ -287,10 +289,11 @@ class OpenDataClient:
             **{key: value for key, value in parameters.items() if value is not None and value != ""},
         }
         request = Request(f"{API_BASE}/{operation}?{urlencode(query)}", headers={"Accept": "application/json, application/xml", "User-Agent": "evchargingstation/1.0"})
+        timeout = self.timeout
         for attempt in range(self.retries + 1):
             self.budget.consume()
             try:
-                with self.opener(request, timeout=self.timeout) as response:
+                with self.opener(request, timeout=timeout) as response:
                     payload = response.read(MAX_RESPONSE_BYTES + 1)
                 return parse_response(payload)
             except HTTPError as error:
@@ -315,6 +318,10 @@ class OpenDataClient:
                 failure = error
             if not failure.retryable or attempt >= self.retries:
                 raise failure from None
+            # Local to this page, including when inventory workers run in parallel.
+            timeout = self.timeout
+            if failure.code == "NETWORK_ERROR" and self.network_retry_timeout:
+                timeout = self.network_retry_timeout
             self.sleeper(min(2 ** attempt, 4))
         raise AssertionError("unreachable")
 

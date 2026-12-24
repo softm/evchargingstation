@@ -47,7 +47,7 @@ def main() -> int:
         )
         collector = Collector(
             OpenDataClient(service_key, budget=budget, page_size=arguments.page_size,
-                           inventory_workers=arguments.inventory_workers),
+                           inventory_workers=arguments.inventory_workers, network_retry_timeout=60),
             output_dir=arguments.output, state_dir=arguments.state_dir,
             period=arguments.period,
             inventory_refresh_seconds=positive_environment("INVENTORY_REFRESH_SECONDS", 86400),
