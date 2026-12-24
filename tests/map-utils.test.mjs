@@ -1,3 +1,5 @@
+import {focusCenter} from '../public/vendor/hannun-map-0.4.31/popup.mjs';
+import {fit} from '../public/vendor/hannun-map-0.4.31/placement.mjs';
 /** SOFTM-EV-MAP-TEST START 날짜:20261019 : 실제 탐색에서 생기는 번호 불일치·잘못된 좌표·상세 이동 재조회 회귀를 검증 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -129,7 +131,7 @@ test('원본 팝업 가림 보정은 선택한 위치를 상단 가용 영역으
   const bounds = { south: 37, north: 38, west: 126, east: 127 };
   const viewport = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
   const panel = { left: 0, top: 400, right: 800, bottom: 600, width: 800, height: 200 };
-  const center = globalThis.CarePopupGeometry.focusCenter({ lat: 37.5, lng: 126.5 }, bounds, viewport, panel);
+  const center = focusCenter({ lat: 37.5, lng: 126.5 }, bounds, viewport, panel);
   assert.ok(center.lat < 37.5, '남쪽으로 중심을 이동하면 선택 마커가 화면 위쪽에 배치된다');
   assert.equal(center.lng, 126.5);
 });
@@ -139,7 +141,7 @@ test('원본 라벨 배치는 위쪽 공간이 막혀도 핀을 옮기지 않고
   const pin = rect(120, 75, 40, 40);
   const label = rect(90, 40, 100, 24);
   const obstacle = rect(85, 36, 115, 32);
-  const result = globalThis.CareMarkerPlacement.fit([label], pin, rect(0, 0, 450, 300), [obstacle]);
+  const result = fit([label], pin, rect(0, 0, 450, 300), [obstacle]);
   assert.equal(result.side, 'right');
   assert.deepEqual(pin, rect(120, 75, 40, 40));
 });

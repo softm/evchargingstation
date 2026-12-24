@@ -1,0 +1,12 @@
+{
+  "version": "0.4.31",
+  "commit": "49e80d26a87e127e81c7d4081896148b31d146b6",
+  "files": {
+    "placement.mjs": "765cb38ff15a6bc8674bbb1693c9b6cbc1b8871ceca6bf77ff0075fd7803360d",
+    "popup.mjs": "4730aa9282f1d5339ae825c7b9157d2dda17b8c651adb64cb8ec85f2c5c04e0e",
+    "markers.mjs": "75abeede0ca5bc84e9dd6d89c7da01781f53b0628735570bffdef190530e0789",
+    "geo.mjs": "8f144e6642c25bf2b42fc18b6f72c811f6a7255026591e542fd33059fe23e117",
+    "filter-popup.mjs": "0a2eade37720645b91109f5e041b7f53696b5ddfa8985e1767b62aea242b3dbe",
+    "filters.css": "f8c1a0ad5253cc675a6098a1f7bd41fbc66cf5287d93db8eb1bf3ec657340317"
+  }
+}

@@ -2,7 +2,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 
 // Only a registry of actual, published stations can spend an upstream API call.
-const base = new URL('https://softm.github.io/evchargingstation/data/');
+const base = new URL('https://ev.softm.net/data/');
 async function read(url,limit) {
   const res = await fetch(url,{signal:AbortSignal.timeout(30000),redirect:'error'});
   if (!res.ok) throw new Error('Published inventory unavailable');
@@ -24,5 +24,5 @@ for (const row of data.stations) {
 }
 await writeFile(new URL('../lib/stations.json',import.meta.url),JSON.stringify({collectedAt:manifest.inventoryUpdatedAt,stations}));
 await mkdir(new URL('../public/',import.meta.url),{recursive:true});
-await writeFile(new URL('../public/index.html',import.meta.url),'<!doctype html><html lang="ko"><meta charset="utf-8"><title>충전소 상태 조회 서버</title><p>충전소 상태 조회 서버</p><a href="https://softm.github.io/evchargingstation/data-status.html">수집 및 서버 현황 확인</a></html>');
+await writeFile(new URL('../public/index.html',import.meta.url),'<!doctype html><html lang="ko"><meta charset="utf-8"><title>충전소 상태 조회 서버</title><p>충전소 상태 조회 서버</p><a href="https://ev.softm.net/data-status.html">수집 및 서버 현황 확인</a></html>');
 console.log(`Verified ${Object.keys(stations).length} published stations for status lookup.`);

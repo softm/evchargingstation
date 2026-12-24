@@ -1,6 +1,6 @@
 /** SOFTM-EV-MAP START 날짜:20261019 : 돌봄한눈의 선택 위치 보존과 배치 계산을 두 실제 지도 제공자에 공통 적용 */
-import '../vendor/homecare/care-popup-geometry.js';
-import '../vendor/homecare/map-marker-placement.js';
+import * as geometry from '../vendor/hannun-map-0.4.31/popup.mjs';
+import * as placement from '../vendor/hannun-map-0.4.31/placement.mjs';
 
 const INITIAL_CENTER = Object.freeze({ lat: 37.5665, lng: 126.978 });
 export const DEFAULT_BROWSE_ZOOM = 15;
@@ -69,11 +69,8 @@ export function createViewportGate() {
 
 export const markerScale = zoom => zoom < 14 ? 'dot' : zoom < 16 ? 'pin' : zoom < 18 ? 'name' : 'detail';
 export const markerDetailLevel = zoom => zoom >= 18 ? 2 : zoom >= 16 ? 1 : 0;
-export const labelBudget = (zoom, width = 800, height = 600) => {
-  if (!(width > 0 && height > 0)) return 0;
-  const cap = zoom < 12 ? 6 : zoom < 14 ? 12 : zoom < 16 ? 24 : 40;
-  return Math.max(1, Math.min(cap, Math.floor(width * height / (zoom < 12 ? 50000 : zoom < 14 ? 35000 : zoom < 16 ? 24000 : 16000))));
-};
+import {labelBudget} from '../vendor/hannun-map-0.4.31/markers.mjs';
+export {labelBudget};
 export const compareMarkerLabels = (a, b, retained = new Map()) => Number(b.selected) - Number(a.selected)
   || Number(retained.has(b.id)) - Number(retained.has(a.id)) || a.id.localeCompare(b.id);
 // SOFTM-EV-MARKER-SCALE 날짜:20261021 : 돌봄한눈처럼 이름을 먼저 확보하고 남는 공간에서 상태·출력 정보를 확장
@@ -84,8 +81,8 @@ export function planMarkerLabels(candidates, bounds, controls, pins, retained, b
   let remaining = budget;
   for (const item of ordered) {
     if (!item.selected && remaining <= 0) continue;
-    let result = globalThis.CareMarkerPlacement.fit(item.rects.slice(0, 1), item.pin, bounds, obstacles(item.id), retained.get(item.id));
-    if (!result && item.selected) result = globalThis.CareMarkerPlacement.fit(item.rects.slice(0, 1), item.pin, bounds, controls);
+    let result = placement.fit(item.rects.slice(0, 1), item.pin, bounds, obstacles(item.id), retained.get(item.id));
+    if (!result && item.selected) result = placement.fit(item.rects.slice(0, 1), item.pin, bounds, controls);
     if (!result) continue;
     placements.set(item.id, result);occupied.set(item.id, result.rect);
     if (!item.selected) remaining--;
@@ -93,7 +90,7 @@ export function planMarkerLabels(candidates, bounds, controls, pins, retained, b
   for (const item of ordered) {
     const previous = placements.get(item.id);
     if (!previous) continue;
-    const result = globalThis.CareMarkerPlacement.fit(item.rects, item.pin, bounds, obstacles(item.id), previous.side) || previous;
+    const result = placement.fit(item.rects, item.pin, bounds, obstacles(item.id), previous.side) || previous;
     placements.set(item.id, result);occupied.set(item.id, result.rect);
   }
   return placements;
@@ -599,7 +596,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
         if (!engine || destroyed || !gate.isPreserved()) return;
         const mapRect = canvas.getBoundingClientRect();
         const covering = obstacles().filter(rect => rect.left < mapRect.right && rect.right > mapRect.left && rect.top < mapRect.bottom && rect.bottom > mapRect.top).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-        const point = globalThis.CarePopupGeometry.focusCenter(requestedView.point, engine.getBounds(), mapRect, covering, { top: 64, right: 64, bottom: 36, left: 28, gap: 20 });
+        const point = geometry.focusCenter(requestedView.point, engine.getBounds(), mapRect, covering, { top: 64, right: 64, bottom: 36, left: 28, gap: 20 });
         if (isCoordinate(point)) engine.setView(point, requestedView.zoom);
         queueLabels();
       });

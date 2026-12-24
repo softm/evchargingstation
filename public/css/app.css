@@ -41,3 +41,5 @@
 .power-band.band-fastPlus,.power-legend .band-fastPlus{color:#f6a218}
 .power-band.band-ultra,.power-legend .band-ultra{color:#ed5b57}
 @media(max-width:760px){.map-legend{bottom:17px;gap:7px;padding:7px;font-size:9px}.power-legend{bottom:78px;left:13px;max-width:calc(100% - 26px);gap:6px;padding:6px 8px;font-size:9px}}
+
+:is(.search-panel,.search-controls) .hn-active-filters:not([hidden]){max-height:82px;overflow:auto;overscroll-behavior:contain;background:white}
