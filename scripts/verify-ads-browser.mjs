@@ -38,6 +38,7 @@ try {
    },viewport.width<761);
    assert.equal(geometry.overflow,false);assert.ok(geometry.contentBottom<=geometry.adTop+1,'reserved ad space prevents overlap');
    await page.screenshot({path:resolve(out,`ads-${name}.png`)});
+   await page.locator('.ev-map-pin').first().waitFor({state:'attached',timeout:90000});
    const list=page.locator('#listContent'),rect=await list.boundingBox();
    await page.mouse.move(rect.x+rect.width/2,rect.y+Math.min(120,rect.height/2));await page.mouse.wheel(0,650);
    await page.waitForFunction(()=>{const id=document.querySelector('.station-card.selected')?.dataset.stationId;return id&&id===document.querySelector('.ev-map-pin.is-selected')?.dataset.stationId;},null,{timeout:15000});
@@ -45,7 +46,7 @@ try {
    await page.screenshot({path:resolve(out,`ads-inline-${name}.png`)});
    const selected=await page.locator('.station-card.selected').getAttribute('data-station-id');
    if(viewport.width<761){
-    await page.locator('.list-sheet-close').click();
+    await page.locator('.list-sheet-back').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='map-browse');
    }
    await page.locator('.ev-map-pin.is-selected').click();
@@ -67,16 +68,16 @@ try {
    await page.waitForFunction(()=>document.querySelector('#resultCount')?.textContent==='0');
    assert.equal(await page.locator('.adfit-banner[data-after-station]:visible').count(),0);
    // Continue in preview so deployment verification never creates real impressions.
-   await search.fill('');await page.waitForFunction(()=>Number(document.querySelector('#resultCount')?.textContent)>0);
+   await search.fill('');await page.waitForFunction(()=>Number(document.querySelector('#resultCount')?.textContent.replaceAll(',', ''))>0);
    if(viewport.width<761){
-    await page.locator('[data-focus-action="list"]').click();
+    if (!await page.locator("#results").isVisible()) await page.locator('[data-focus-action="list"]').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='list-sheet');
    }
    await page.getByRole('button',{name:/충전소 더 보기/}).click();
    await page.waitForFunction(()=>document.querySelectorAll('.station-card').length===120);
    assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),3,'more results keep the same issued placement');
    if(viewport.width<761){
-    await page.locator('.list-sheet-close').click();
+    await page.locator('.list-sheet-back').click();
     await page.waitForFunction(()=>document.querySelector('#appLayout')?.dataset.mapFocusState==='map-browse');
    }
    await page.getByRole('button',{name:'지도 확대',exact:true}).click();

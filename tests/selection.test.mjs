@@ -43,13 +43,13 @@ test('scroll selection follows the center, first/last edges and ignores advertis
 });
 
 test('only user scroll settles select: programmatic reveal, rapid events and teardown cannot create feedback loops',()=>{
- const handlers=new Map(), tasks=new Map(),selected=[];let serial=0;
+ const handlers=new Map(), tasks=new Map(),selected=[];let serial=0, userScrolls=0;
  const card={dataset:{stationId:'NT100483'},getBoundingClientRect:()=>({top:80,bottom:280,height:200})};
  const scroller={scrollTop:0,scrollHeight:1000,clientHeight:400,getBoundingClientRect:()=>({top:0,height:400}),querySelectorAll:()=>[card],
  addEventListener:(name,fn)=>handlers.set(name,fn),removeEventListener:name=>handlers.delete(name)};
- const sync=bindListScrollSelection(scroller,id=>selected.push(id),{schedule:fn=>{tasks.set(++serial,fn);return serial;},cancel:id=>tasks.delete(id)});
+ const sync=bindListScrollSelection(scroller,id=>selected.push(id),{onUserScroll:()=>userScrolls++,schedule:fn=>{tasks.set(++serial,fn);return serial;},cancel:id=>tasks.delete(id)});
  handlers.get('scroll')();assert.equal(tasks.size,0);
- handlers.get('wheel')({type:'wheel'});handlers.get('scroll')();handlers.get('scroll')();assert.equal(tasks.size,1);
+ handlers.get('wheel')({type:'wheel'});assert.equal(userScrolls,0);handlers.get('scroll')();assert.equal(userScrolls,1);handlers.get('scroll')();assert.equal(tasks.size,1);
  for(const fn of tasks.values()) fn();tasks.clear();assert.deepEqual(selected,['NT100483']);
  sync.suppress();handlers.get('scroll')();assert.equal(tasks.size,0);
  handlers.get('keydown')({type:'keydown',key:'a'});handlers.get('scroll')();assert.equal(tasks.size,0);
