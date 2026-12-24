@@ -69,12 +69,12 @@ const body=load('public/index.html').split('<body>')[1].split('</body>')[0]
 mkdirSync('.cache',{recursive:true})
 const production='https://softm.github.io/evchargingstation/'
 const setup=live?'<script>'+load('public/config.js')+`
-window.EV_CONFIG={...window.EV_CONFIG,dataBaseUrl:'${production}data/',statusApiBaseUrl:location.origin==='http://127.0.0.1:4187'?'/api':window.EV_CONFIG.statusApiBaseUrl,naverMapClientId:location.protocol==='file:'?'':window.EV_CONFIG.naverMapClientId}
+window.EV_CONFIG={...window.EV_CONFIG,dataBaseUrl:'${production}data/',statusApiBaseUrl:['http://127.0.0.1:4187','http://localhost:4187'].includes(location.origin)?'/api':window.EV_CONFIG.statusApiBaseUrl,naverMapClientId:location.protocol==='file:'?'':window.EV_CONFIG.naverMapClientId}
 </script>`:''
 const remote=live?' https://unpkg.com https://*.naver.com https://*.pstatic.net https://*.naver.net':''
 writeFileSync(live?'.cache/ev-map-preview.html':'.cache/ev-preview.html',`<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${remote}; script-src 'unsafe-inline' data:${remote}; img-src data: blob:${remote} https://tile.openstreetmap.org; connect-src 'self' https://softm.github.io https://evchargingstation-status.vercel.app${remote}">
+<meta http-equiv="Content-Security-Policy" content="${live?'upgrade-insecure-requests; ':''}default-src 'none'; style-src 'unsafe-inline'${remote}; script-src 'unsafe-inline' data:${remote}; img-src data: blob:${remote} https://tile.openstreetmap.org; connect-src 'self' https://softm.github.io https://evchargingstation-status.vercel.app${remote}">
 <title>충전한눈 · 공통 0.4.29 미리보기</title>
 <style>${styles}\n${css}
 .ev-preview-state{border-radius:10px;padding:6px 10px;font:600 12px/1.45 system-ui;background:#e6f3ed;color:#174438}
