@@ -56,3 +56,14 @@ test('only user scroll settles select: programmatic reveal, rapid events and tea
  handlers.get('touchstart')({type:'touchstart'});handlers.get('scroll')();assert.equal(tasks.size,1);
  sync.destroy();assert.equal(tasks.size,0);assert.equal(handlers.size,0);
 });
+
+test('common workspace reading changes never schedule a second station selection',()=>{
+ const handlers=new Map();
+ const scroller={addEventListener:(name,fn)=>handlers.set(name,fn),removeEventListener:name=>handlers.delete(name)};
+ let reading=false;
+ const binding=bindListScrollSelection(scroller,null,{onUserScroll:()=>{reading=true;},schedule:()=>assert.fail('duplicate selection')});
+ handlers.get('wheel')({type:'wheel'});
+ handlers.get('scroll')();
+ assert.equal(reading,true);
+ binding.destroy();
+});

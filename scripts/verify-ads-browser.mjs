@@ -62,7 +62,8 @@ try {
     await page.locator('.hn-grip').press('Home');
     await page.waitForFunction(()=>document.querySelector('.service-ui')?.dataset.sheet==='focus');
    }
-   await page.locator('.ev-map-pin.is-selected').click();
+   // Follow the exact selected station through layout and SDK viewport changes.
+   await page.locator(`.ev-map-pin.is-selected[data-station-id=${JSON.stringify(selected)}]`).click();
    await page.locator('#stationDialog[open]').waitFor();
    assert.equal(await page.locator('.station-card.selected').getAttribute('data-station-id'),selected);
    assert.equal(await page.locator('.ev-map-pin.is-selected').getAttribute('data-station-id'),selected);

@@ -51,6 +51,7 @@ export function bindListScrollSelection(scroller, onSelect, {schedule = setTimeo
     cancel(timer);
     if (!active) return;
     onUserScroll();
+    if (!onSelect) return; // mountMapUI owns selection when only reading state is needed.
     timer = schedule(()=>{ if (active) { const id = centeredListStation(scroller); if (id) onSelect(id); } },180);
   };
   for (const type of ['wheel','touchstart','pointerdown','keydown']) scroller.addEventListener(type,intent,{passive:true});
