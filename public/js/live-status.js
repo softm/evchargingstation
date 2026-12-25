@@ -16,7 +16,7 @@ export function validateLiveStatus(data, station, now = Date.now()) {
     || !Array.isArray(data.chargers) || !data.chargers.length) throw new Error('INVALID_RESPONSE');
   const ids = new Set();
   for (const row of data.chargers) {
-    if (typeof row.id !== 'string' || !row.id || ids.has(row.id) || row.observedAt !== data.observedAt || !/^[0-6]$|^9$/.test(row.status)) throw new Error('INVALID_RESPONSE');
+    if (typeof row.id !== 'string' || !row.id || ids.has(row.id) || (data.scheduled ? !(Date.parse(row.observedAt)>=observed && Date.parse(row.observedAt)<=now+60000) : row.observedAt !== data.observedAt) || !/^[0-6]$|^9$/.test(row.status)) throw new Error('INVALID_RESPONSE');
     ids.add(row.id);
   }
   return data;
@@ -31,6 +31,7 @@ export function mergeLiveStatus(station, data, region) {
     const base = Math.max(Date.parse(charger.observedAt)||0, region?.complete !== false ? Date.parse(region?.statusCoverageAt)||0 : 0);
     if (!row || Date.parse(row.observedAt) <= base) return charger;
     changed = true;
+    if(data.scheduled)return {...charger,status:row.status,observedAt:row.observedAt};
     return {...charger,status:row.status,observedAt:row.observedAt,statusChangedAt:row.statusChangedAt,
       lastStartedAt:row.lastStartedAt,lastEndedAt:row.lastEndedAt,currentStartedAt:row.currentStartedAt};
   });

@@ -1,3 +1,4 @@
+import {partition} from '../services/status-api/lib/shards.js';
 import {readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import path from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';
@@ -36,5 +37,12 @@ export async function buildSearchIndex(directory, manifest) {
   await writeFile(path.join(folder,filename),compressed);
   manifest.searchIndex = {path:`search/${filename}`,encoding:'gzip',fieldsVersion:1,
     stationCount:index.totalStations,chargerCount:index.totalChargers,originalBytes:plain.length,publishedBytes:compressed.length};
+  if (manifest.mode==='snapshot') {
+    const target=path.join(root,'status-v1');
+    await mkdir(target,{recursive:true});
+    for(const [key,stations] of partition(index)){
+      await writeFile(path.join(target,key+'.json'),JSON.stringify({schemaVersion:1,stations}));
+    }
+  }
   return manifest.searchIndex;
 }

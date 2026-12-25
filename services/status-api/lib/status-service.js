@@ -75,7 +75,7 @@ async function readLimited(response) {
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
-  return Buffer.concat(chunks).toString('utf8');
+  return new Response(new Blob(chunks)).text();
 }
 
 export function createStatusService({cache, registry, serviceKey = '', fetcher = fetch, now = Date.now, maxCalls = 200, logger = console}) {
@@ -88,8 +88,13 @@ export function createStatusService({cache, registry, serviceKey = '', fetcher =
   const recent = value => value?.schemaVersion === 1 && now()-Date.parse(value.observedAt) >= 0 && now()-Date.parse(value.observedAt) < CACHE_SECONDS*1000;
   async function station(stationId, region) {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(stationId) || !/^\d{2}$/.test(region)) throw new StatusError('INVALID_REQUEST',400);
-    if (!Object.hasOwn(registry.stations,stationId) || registry.stations[stationId][0] !== region) throw new StatusError('NOT_FOUND',404);
-    if (!configured) throw new StatusError('UNCONFIGURED',503);
+    const record = registry.lookup ? await registry.lookup(stationId) :
+      (Object.hasOwn(registry.stations,stationId) ? registry.stations[stationId] : null);
+    if (!record || record[0] !== region) throw new StatusError('NOT_FOUND',404);
+    if (!configured) {
+      if (registry.snapshot) return registry.snapshot(stationId,record);
+      throw new StatusError('UNCONFIGURED',503);
+    }
     const key = `${region}:${stationId}`;
     const cached = await get(key);
     if (recent(cached)) return {...cached,cached:true};
@@ -116,7 +121,7 @@ export function createStatusService({cache, registry, serviceKey = '', fetcher =
           catch (error) { if (['AUTH_ERROR','DAILY_LIMIT','RATE_LIMIT'].includes(error.code)) throw error; }
           throw new StatusError(response.status === 429 ? 'RATE_LIMIT' : 'UPSTREAM_HTTP_ERROR');
         }
-        const data = parseStation(text,stationId,region,new Date(now()).toISOString(),registry.stations[stationId][1]);
+        const data = parseStation(text,stationId,region,new Date(now()).toISOString(),record[1]);
         await set(key,data,86400);
         await set('last-attempt',{status:'success',attemptedAt:data.observedAt,observedAt:data.observedAt,stationId,chargerCount:data.chargers.length},86400);
         await set('last-success',{observedAt:data.observedAt,stationId,chargerCount:data.chargers.length},86400);
@@ -140,7 +145,7 @@ export function createStatusService({cache, registry, serviceKey = '', fetcher =
     let attempt = null, blocked = null, lastSuccess = null, cacheReady = true;
     try { [attempt,blocked,lastSuccess] = await Promise.all([get('last-attempt'),get('blocked'),get('last-success')]); } catch { cacheReady = false; }
     return {schemaVersion:1, kind:'status-api-health', configured, ready:configured && cacheReady && !(blocked?.until > now()), cacheReady,
-      cacheSeconds:CACHE_SECONDS, registryCollectedAt:registry.collectedAt, knownStations:Object.keys(registry.stations).length,
+      cacheSeconds:CACHE_SECONDS, registryCollectedAt:registry.collectedAt, knownStations:registry.total ?? Object.keys(registry.stations).length,
       lastAttempt:attempt, lastSuccess, upstreamBlockedUntil:blocked?.until > now() ? new Date(blocked.until).toISOString() : null,
       code:!configured ? 'UNCONFIGURED' : !cacheReady ? 'CACHE_UNAVAILABLE' : blocked?.until > now() ? blocked.code : null};
   }
