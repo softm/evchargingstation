@@ -23,6 +23,8 @@ with sync_playwright() as playwright:
         add.first.wait_for(state="attached")
         expect(page.locator('.service-ui[data-profile=hannun] .hn-canvas #map')).to_have_count(1)
         expect(page.locator('.service-ui .hn-row').first).to_be_attached()
+        expect(page.locator('.hn-hud [data-action=fit]')).to_be_visible()
+        expect(page.locator('.hn-mobile-filter')).to_have_count(3)
         if width == 390:
             page.locator('.hn-toggle').click()
             page.locator('.hn-menu button').filter(has_text='검색 조건').click()
@@ -33,7 +35,11 @@ with sync_playwright() as playwright:
         page.locator('.hn-segment [data-mode=list]').click()
         page.locator('.hn-views [data-view=compact]').click()
         page.locator('.hn-row').first.click()
-        expect(page.locator('.hn-detail[open] .hn-content [data-station-compare]').first).to_be_visible()
+        expect(page.locator('.hn-detail[open] .hn-content [data-station-compare]').first).to_be_attached()
+        rail=page.locator('.hn-detail[open] .hn-detail-actions')
+        expect(rail).to_be_visible()
+        expect(rail.get_by_role('button',name='공유',exact=True)).to_be_visible()
+        expect(rail.get_by_role('button',name='담기',exact=True)).to_be_visible()
         page.locator('.hn-close').click()
         expect(page.locator('.hn-detail')).not_to_be_visible()
         for i in range(2):

@@ -1,6 +1,6 @@
 {
-  "version": "0.4.32",
-  "commit": "39ed7d2287d40dc8963ccc7b9c53f5ea102149a9",
+  "version": "0.4.35",
+  "commit": "51adfff654ef00cedd4a36e1cf7cc163581eb7d7",
   "adapterCommit": "56bb9548f167fdb4af7efb72837d875e696f8f4d",
   "files": {
     "condition-indicator.mjs": "3ab6eef866559979dced48dfed4575959f274c1d92014650eaa3709898cecde9",
@@ -22,6 +22,9 @@
     "sheet.mjs": "3313dbf0a12f84b32a0c7f06213022da3899f62eda2f10207ef768e8fea89ff2",
     "scroll.mjs": "30a44d5cd28633ac77420d848bb325b8dfa7c5db484e085cba2a06c0011d004b",
     "interaction.mjs": "4d3f6ebbd5a206fa03a5f06155ca2154aee12798dc93819fbc859f9ba1e1481e",
-    "ui.css": "d4179413ec9d7ee9fb2e795966cd87a5e15c1625345ca8f709d64ca4c568d5b1"
+    "ui.css": "79f86c06e5c9fc8ec06fbd6e1c49909d09491b4dfec773000790674693d78c22",
+    "service-workspace.mjs": "b731cdb62b862b7897087294db2fab766cb5a5ee3d2823c7e2abaccc0f95b111",
+    "pretendard-variable.woff2": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
+    "pretendard-license.txt": "d31ddd9f2bed32fd7e302a205cf2380ba0de6529152d239ef99cfb6f261bfc04"
   }
 }

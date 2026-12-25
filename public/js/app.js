@@ -783,10 +783,11 @@ async function copyText(text, success = '복사했습니다.') {
   }
 }
 
-async function shareStation(station) {
+function stationUrl(station) {
   const url = new URL(location.href); url.search = ''; url.hash = '';
   if (demo) url.searchParams.set('demo', '1');
-  url.searchParams.set('station', station.id); url.searchParams.set('region', station.regionCode);
+  if(station)url.searchParams.set('station',station.id);
+  url.searchParams.set('region',station?.regionCode||state.region);
   if (state.filters.query) url.searchParams.set('q', state.filters.query);
   if (state.filters.connector) url.searchParams.set('connector', state.filters.connector);
   if (state.filters.minPower) url.searchParams.set('kw', state.filters.minPower);
@@ -799,6 +800,10 @@ async function shareStation(station) {
   if (state.filters.sort !== 'available') url.searchParams.set('sort', state.filters.sort);
   const center = map?.getCenter() || station;
   if (hasCoordinates(center)) { url.searchParams.set('lat', center.lat.toFixed(6)); url.searchParams.set('lng', center.lng.toFixed(6)); url.searchParams.set('z', String(map?.getZoom?.() || center.zoom || 16)); }
+  return url;
+}
+async function shareStation(station){
+  const url=stationUrl(station);
   const data = { title: `${demo ? '[가상 예시] ' : ''}${station.name} · 충전한눈`, text: `${demo ? '화면 체험용 가상 충전소' : station.address}`, url: url.href };
   if (navigator.share) { try { await navigator.share(data); return; } catch (error) { if (error.name === 'AbortError') return; } }
   await copyText(url.href, '충전소 공유 링크를 복사했습니다.');
@@ -950,14 +955,25 @@ document.querySelector('.sidebar').append(controlsBox);
 for(const node of document.querySelectorAll('.search-panel,.search-controls,.results-heading,#resultNotice,.list-meta,.map-topbar,.map-top,.map-search,.power-legend,.map-legend'))controlsBox.append(node);
 controlsBox.querySelector('form').classList.add('search-form-hidden');
 workspace=mountWorkspace({
+  extraMenu:[{label:'수집 원문',icon:'external',run:()=>document.querySelector('.header-source')?.click()}],
+  findLabel:'충전소찾기',compareSelector:'[data-station-compare]',favoriteSelector:'.card-save,[data-favorite]',
+  shortcuts:[['지역','locate','#regionSelect'],['커넥터','filter','#connectorSelect'],['정렬','list','#sortSelect']],
+  info:()=> '충전소 '+$('resultCount').textContent+'곳',
+  actions:[
+    {label:'전화',icon:'phone',selector:'a[href^="tel:"]'},
+    {label:'길찾기',icon:'directions',selector:'.detail-actions a.primary'},
+    {label:'공유',icon:'share',selector:'[data-action="share"]'},
+    {label:'담기',icon:'plus',selector:'[data-station-compare]',active:'담김'}
+  ],
   history:true,
   host:$('appLayout'),title:'충전한눈',map:()=>map,
   list:$('listContent'),input:$('searchInput'),searchForm:$('searchForm'),detail:$('stationDialog'),
   actionSelector:'.station-name',select:selectStation,close:()=>{if(state.selectedId)closeDetails(true)},
   onScrollSelect:selectScrolledStation,
-  controls:{share:async()=>{const url=new URL(location.href);const point=map?.getCenter();
-    if(point){url.searchParams.set('lat',point.lat);url.searchParams.set('lng',point.lng);url.searchParams.set('z',map.getZoom())}
-    await copyText(url.href,'지도 링크를 복사했습니다.')},plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:api=>{
+  controls:{
+    fit:()=>{map?.setCenter({lat:36.2,lng:127.8},7);$('regionSelect').value='all';$('regionSelect').dispatchEvent(new Event('change'))},
+    share:()=>copyText(stationUrl(null).href,'지도 링크를 복사했습니다.'),
+    plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:api=>{
       map?.toggleMapType?.();
       api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
     }},
@@ -978,7 +994,7 @@ workspace=mountWorkspace({
     {label:'개인정보 처리방침',icon:'list',run:()=>location.assign('./privacy.html')}],
   filters:controlsBox,canvas:document.querySelector('.map-section'),rowSelector:'.station-card',
   footer:document.querySelector('.sidebar-footer'),
-  saved:{label:'관심 충전소',icon:'saved',run:a=>{a.setWorkspace(a.root.dataset.workspace==='saved'?'search':'saved');if(matchMedia('(max-width:1000px)').matches)a.setMode('list')}},
+  saved:{label:'관심 충전소',icon:'saved',run:a=>{a.setWorkspace(a.root.dataset.workspace==='saved'?'search':'saved');}},
   compare:()=>document.querySelector('.station-views [data-open]').click()
 });
 workspace.ui.root.querySelector('.hn-tools').after(document.querySelector('.station-tools'));
