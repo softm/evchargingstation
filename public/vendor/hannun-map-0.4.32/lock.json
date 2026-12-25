@@ -10,6 +10,11 @@
     "icons.mjs": "34125a4985223304aa97ca08c3a91c16e1571b39a407b74828870574481703e6",
     "markers.mjs": "75abeede0ca5bc84e9dd6d89c7da01781f53b0628735570bffdef190530e0789",
     "placement.mjs": "765cb38ff15a6bc8674bbb1693c9b6cbc1b8871ceca6bf77ff0075fd7803360d",
-    "popup.mjs": "4730aa9282f1d5339ae825c7b9157d2dda17b8c651adb64cb8ec85f2c5c04e0e"
+    "popup.mjs": "4730aa9282f1d5339ae825c7b9157d2dda17b8c651adb64cb8ec85f2c5c04e0e",
+    "report.mjs": "9152b845f37efe715b70cb281121a1e5356674a3644946beaf1f83be8c4b2aff",
+    "detail-tools.mjs": "5bdcf3e78e6350f5582967ed55e85b950759456a8ba810d5838f3bdf7b40d4ec",
+    "saved-order.mjs": "b741021eff042050f4f04a499a85b090ae60a34990d718fe3a495db17e0617f2",
+    "comparison-workspace.mjs": "968d2c8de022a4df675a39dd758d40354549fa0b1581ccc2746285ba7c3190ac",
+    "compare-tray.mjs": "80da531f41934cae8c504864aeaba5569fc45b3f6f861a7c3db180fd63caedc7"
   }
 }

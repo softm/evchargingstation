@@ -1,3 +1,4 @@
+import {mountStationComparison} from './station-comparison.js';
 import {bindConditionIndicator} from '../vendor/hannun-map-0.4.32/condition-indicator.mjs';
 import {mapIcon as sharedIcon} from '../vendor/hannun-map-0.4.32/icons.mjs';
 import {mountStationFilters} from './filters.js';
@@ -333,6 +334,19 @@ function emptyHTML() {
   return `<div class="empty-state"><div class="empty-icon">${icon(state.filters.favorites ? 'bookmark' : 'search')}</div><h3>${state.filters.favorites ? '이 지역에 저장한 충전소가 없습니다' : '조건에 맞는 충전소가 없습니다'}</h3><p>${state.filters.available ? '충전 대기는 최근 확인된 충전기에만 표시됩니다. 조건을 조정하거나 다른 지역을 확인해 보세요.' : '검색어와 지역, 커넥터 조건을 조정해 보세요.'}</p><button class="button" data-action="reset">검색 조건 초기화</button></div>`;
 }
 
+const comparison=mountStationComparison({
+  list:$('listContent'),detail:$('stationDialog'),key:favoriteKey,rows:allStations,select:selectStation,toast,
+  fields:[['주소',s=>s.address],['운영사',s=>s.operatorName],
+    ['충전기',s=>s.chargers?.length?s.chargers.length+'기':null],
+    ['충전 대기',s=>{
+      const info=summarizeStation(s,stationRegion(s),undefined,Date.now(),threshold());
+      return info.unknown&&!info.available?'상태 확인 필요':info.available+'기';
+    }],
+    ['커넥터',s=>[...new Set((s.chargers||[]).map(c=>typeInfo(c.type).name))].join(' · ')],
+    ['최대 출력',s=>{const v=summarizeStation(s,stationRegion(s)).maxPower;return v?v+' kW':null}],
+    ['이용 제한',s=>s.restricted==null?null:s.restricted?'있음':'없음']]
+});
+
 function stationCard(station) {
   const summary = state.summaries.get(station.id);
   const region = stationRegion(station);
@@ -352,6 +366,7 @@ function stationCard(station) {
       <div class="card-status-row"><span class="availability ${summary.tone}">${availability}</span><span class="card-update" title="${summary.stale && confirmed.length ? '일부 충전기 확인 지연 · 상세에서 충전기별 확인 시각을 확인하세요.' : '최근 수집 확인 시각'}">${esc(checked)}</span><span class="card-distance">${esc(distance)}</span></div>
       <div class="card-specs"><span>총 ${summary.total}기</span>${summary.maxPower ? `<span>최대 ${esc(summary.maxPower)} kW</span>` : ''}<span class="card-connectors" title="${esc(connectorNames.join(' · '))}">${esc(connectors || '커넥터 미확인')}</span></div>
       <div class="card-tags">${station.restricted === true ? '<span class="warning-tag">이용 제한</span>' : ''}${summary.hasBusOnly ? '<span class="warning-tag">버스 전용 포함</span>' : ''}${isOpen24(station) ? '<span>24시간</span>' : ''}${station.parkingFree === true ? '<span>주차 무료 등록</span>' : ''}${station.operatorName ? `<span class="card-operator" title="${esc(station.operatorName)}">${esc(station.operatorName)}</span>` : ''}</div>
+      ${comparison.button(station,esc)}
     </div>
     <button type="button" class="card-save" data-action="favorite" data-id="${esc(station.id)}" aria-label="${esc(station.name)} ${state.favorites.has(station.id) ? '저장 해제' : '저장'}" aria-pressed="${state.favorites.has(station.id)}">${icon('bookmark')}</button>
   </article>`;
@@ -743,6 +758,7 @@ function renderDetails(station) {
       <div class="detail-actions">${nav ? `<a class="button primary" href="${esc(naver)}" target="_blank" rel="noopener noreferrer">${icon('nav')}네이버 지도</a><a class="button" href="${esc(kakao)}" target="_blank" rel="noopener noreferrer">카카오 길찾기</a>` : `<button class="button" type="button" data-action="${demo ? 'demo-navigation' : 'missing-location'}">${icon('nav')}${demo ? '예시 위치' : '위치 미확인'}</button>`}
         <button class="button icon-only" type="button" data-action="detail-favorite" aria-label="${state.favorites.has(station.id) ? '저장 해제' : '충전소 저장'}" aria-pressed="${state.favorites.has(station.id)}">${icon('bookmark')}</button>
         <button class="button icon-only" type="button" data-action="share" aria-label="충전소 공유">${icon('share')}</button></div></div>
+    ${comparison.button(station,esc)}
     ${demo ? '<div class="detail-demo"><strong>화면 체험용 가상 정보입니다.</strong><br>실제 충전소나 이용 가능한 충전 상태를 나타내지 않습니다.</div>' : ''}
     <section class="detail-section"><h3>충전 상태 한눈에</h3>${statusSummaryHTML(station, region, options)}</section>
     <section class="detail-section"><h3>방문 전 확인</h3><div class="visit-checks">
