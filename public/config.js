@@ -3,6 +3,6 @@ window.EV_CONFIG = Object.freeze({
   naverMapClientId: 'etfcybk8vf',
   apiBaseUrl: '',
   dataBaseUrl: './data',
-  statusApiBaseUrl: 'https://evchargingstation-status.vercel.app/api',
+  statusApiBaseUrl: 'https://evchargingstation-status.softm.workers.dev/api',
   freshnessThresholdSeconds: 600
 });
