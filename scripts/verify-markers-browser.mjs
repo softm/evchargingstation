@@ -67,10 +67,10 @@ try {
    sparse.search=new URLSearchParams({region:'11',sort:'name',q:station,lat:'37.5665',lng:'126.978',z:'16'});
    await page.goto(sparse.href,{waitUntil:'domcontentloaded'});
    await page.locator('.ev-map-pin').first().waitFor({state:'attached',timeout:90000});
-   if(viewport.width<761 && await page.getByRole('button',{name:'지도로 돌아가기',exact:true}).isVisible()){
-    await page.getByRole('button',{name:'지도로 돌아가기',exact:true}).click();
-    await page.waitForFunction(()=>document.body.dataset.mapFocusState==='map-browse');
+   if(await page.locator('.service-ui').getAttribute('data-mode')==='list'){
+    await page.locator('.hn-segment [data-mode=map]').click();
    }
+   if(viewport.width<761)await page.locator('.hn-grip').press('Home');
    for(const zoom of [16,17,18]){
     if(zoom>16)await page.getByRole('button',{name:'지도 확대',exact:true}).click();
     await page.waitForFunction(({level,id})=>{

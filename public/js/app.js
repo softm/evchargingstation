@@ -1,5 +1,6 @@
-import {bindConditionIndicator} from '../vendor/hannun-map-0.4.32/condition-indicator.mjs';
-import {mapIcon as sharedIcon} from '../vendor/hannun-map-0.4.32/icons.mjs';
+import {mountWorkspace} from './workspace.js';
+let workspace;
+import {mountStationComparison} from './station-comparison.js';
 import {mountStationFilters} from './filters.js';
 import { createMap, parseSharedView, DEFAULT_BROWSE_ZOOM } from './map.js';
 import { revealSelectedCard, bindListScrollSelection } from './selection.js';
@@ -13,7 +14,6 @@ import { DEFAULT_FILTERS, SPEEDS, chargerState, chargerSpeed, operatorKey, isOpe
 import { compareStations, nearbyAlternatives, estimateChargingCost } from './discovery.js';
 import { facilityName, facilityDetailName } from './fees.js';
 import { stationFloors, statusSummaryHTML, chargerRowsHTML, chargingHelpHTML, tariffGuideHTML } from './station-details.js';
-import { createMobileMapFocus } from './mobile-map-focus.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -36,7 +36,7 @@ function syncAds() {
   const focusCollapsed = focusState === 'map-collapsed';
   adManager.setBlocked($('welcomeAdDialog').open || $('filterDialog').open || $('stationDialog').open);
   bottomAd.setContext({
-    isList: !mobile || !$('appLayout').classList.contains('mobile-map') || focusList,
+    isList: !mobile || workspace?.ui.root.dataset.mode==='list' || workspace?.ui.root.dataset.sheet!=='focus' || focusList,
     detailOpen: $('stationDialog').open || $('filterDialog').open || $('welcomeAdDialog').open || focusCollapsed
   });
   listAds.sync();
@@ -56,25 +56,7 @@ let mapSearchPending = false;
 let selectedListFrame = 0;
 let selectionOrigin = 'list';
 let listScrollSelection;
-let mobileFocus = null;
 
-mobileFocus = createMobileMapFocus({
-  root: $('appLayout'),
-  dialog: $('stationDialog'),
-  results: $('results'),
-  resultCount: $('resultCount'),
-  favoriteCount: $('favoriteCount'),
-  onResize: () => map?.resize(),
-  onRefocus: () => {
-    const station = currentStation();
-    if (station && hasCoordinates(station)) map?.focus(station, { zoom: map?.getZoom?.() || 16 });
-  },
-  onMapTypeState: () => ({ supported: Boolean(map?.supportsMapType?.()), type: map?.getMapType?.() || 'normal' }),
-  onToggleMapType: () => map?.toggleMapType?.(),
-  onFavorites: () => $('favoriteToggle')?.click(),
-  onStateChange: () => syncAds(),
-  onCloseDetail: options => closeDetails(options)
-});
 
 function cancelSelectedListReveal() {
   cancelAnimationFrame(selectedListFrame);
@@ -86,7 +68,7 @@ function queueSelectedListReveal(id) {
   cancelAnimationFrame(selectedListFrame);
   selectedListFrame = requestAnimationFrame(() => {
     selectedListFrame = 0;
-    if (state.selectedId === String(id)) { listScrollSelection?.suppress(); revealSelectedCard($('listContent'), id); }
+    if (state.selectedId === String(id)) { listScrollSelection?.suppress(); revealSelectedCard(workspace.scroller, id); }
   });
 }
 const costDrafts = new Map();
@@ -179,7 +161,7 @@ async function searchCurrentMap() {
   // A new viewport may arrive while a shard is loading. loadEpoch prevents an
   // older response from replacing it; cached shards still need a fresh render.
   await loadRegions();
-  $('listContent').scrollTop = 0;
+  if(workspace)workspace.scroller.scrollTop=0;
 }
 
 function mapBoundsChanged(bounds, { source = 'user' } = {}) {
@@ -273,7 +255,7 @@ async function refreshSelectedStatus() {
   if (current && !current.summaryOnly) renderDetails(current);
 }
 
-const indicator=bindConditionIndicator(document.querySelector('.map-focus-expand-fab'),sharedIcon);
+
 const updateChips=mountStationFilters({defaults:DEFAULT_FILTERS,change:changeFilters,reset:resetFilters});
 function updateControls() {
   $('availableToggle').setAttribute('aria-pressed', String(state.filters.available));
@@ -293,7 +275,7 @@ function updateControls() {
   $('searchInput').placeholder = state.region === 'all' || state.region === 'auto' ? '충전소명·주소 전국 검색' : '선택 지역 충전소명·주소 검색';
   const count = Number(Boolean(state.filters.minPower)) + Number(state.filters.freeParking) + Number(state.filters.open24) + Number(Boolean(state.filters.speed)) + Number(Boolean(state.filters.operator));
   const applied=updateChips(state.filters);
-  indicator.update({active:applied || !['all','auto'].includes(state.region)});
+  workspace?.ui.setExtraConditionsActive(Boolean(applied || !['all','auto'].includes(state.region)));
   $('extraFilterCount').textContent = count;
   $('extraFilterCount').hidden = !count;
   for (const id of ['refreshButton', 'mapRefreshButton']) {
@@ -333,6 +315,19 @@ function emptyHTML() {
   return `<div class="empty-state"><div class="empty-icon">${icon(state.filters.favorites ? 'bookmark' : 'search')}</div><h3>${state.filters.favorites ? '이 지역에 저장한 충전소가 없습니다' : '조건에 맞는 충전소가 없습니다'}</h3><p>${state.filters.available ? '충전 대기는 최근 확인된 충전기에만 표시됩니다. 조건을 조정하거나 다른 지역을 확인해 보세요.' : '검색어와 지역, 커넥터 조건을 조정해 보세요.'}</p><button class="button" data-action="reset">검색 조건 초기화</button></div>`;
 }
 
+const comparison=mountStationComparison({
+  list:$('listContent'),detail:$('stationDialog'),key:favoriteKey,rows:allStations,select:selectStation,toast,
+  fields:[['주소',s=>s.address],['운영사',s=>s.operatorName],
+    ['충전기',s=>s.chargers?.length?s.chargers.length+'기':null],
+    ['충전 대기',s=>{
+      const info=summarizeStation(s,stationRegion(s),undefined,Date.now(),threshold());
+      return info.unknown&&!info.available?'상태 확인 필요':info.available+'기';
+    }],
+    ['커넥터',s=>[...new Set((s.chargers||[]).map(c=>typeInfo(c.type).name))].join(' · ')],
+    ['최대 출력',s=>{const v=summarizeStation(s,stationRegion(s)).maxPower;return v?v+' kW':null}],
+    ['이용 제한',s=>s.restricted==null?null:s.restricted?'있음':'없음']]
+});
+
 function stationCard(station) {
   const summary = state.summaries.get(station.id);
   const region = stationRegion(station);
@@ -352,6 +347,7 @@ function stationCard(station) {
       <div class="card-status-row"><span class="availability ${summary.tone}">${availability}</span><span class="card-update" title="${summary.stale && confirmed.length ? '일부 충전기 확인 지연 · 상세에서 충전기별 확인 시각을 확인하세요.' : '최근 수집 확인 시각'}">${esc(checked)}</span><span class="card-distance">${esc(distance)}</span></div>
       <div class="card-specs"><span>총 ${summary.total}기</span>${summary.maxPower ? `<span>최대 ${esc(summary.maxPower)} kW</span>` : ''}<span class="card-connectors" title="${esc(connectorNames.join(' · '))}">${esc(connectors || '커넥터 미확인')}</span></div>
       <div class="card-tags">${station.restricted === true ? '<span class="warning-tag">이용 제한</span>' : ''}${summary.hasBusOnly ? '<span class="warning-tag">버스 전용 포함</span>' : ''}${isOpen24(station) ? '<span>24시간</span>' : ''}${station.parkingFree === true ? '<span>주차 무료 등록</span>' : ''}${station.operatorName ? `<span class="card-operator" title="${esc(station.operatorName)}">${esc(station.operatorName)}</span>` : ''}</div>
+      ${comparison.button(station,esc)}
     </div>
     <button type="button" class="card-save" data-action="favorite" data-id="${esc(station.id)}" aria-label="${esc(station.name)} ${state.favorites.has(station.id) ? '저장 해제' : '저장'}" aria-pressed="${state.favorites.has(station.id)}">${icon('bookmark')}</button>
   </article>`;
@@ -373,12 +369,18 @@ function render() {
   $('resultCount').textContent = state.manifest ? state.visible.length.toLocaleString('ko-KR') : '—';
   $('scopeLabel').textContent = scopeLabel();
   const shown = state.visible.slice(0, state.listLimit);
+  // Keep a distant map selection accessible without creating thousands of DOM rows.
+  if (state.selectedId && !shown.some(row=>row.id===state.selectedId)) {
+    const selected=state.visible.find(row=>row.id===state.selectedId);
+    if (selected) shown.push(selected);
+  }
   const list = $('listContent');
-  const previousListScroll = list.scrollTop;
+  const previousListScroll = workspace.scroller.scrollTop;
   listScrollSelection?.suppress();
   // Keep the ad node and its iframe connected while result cards change.
   listAds.render({shown,total:state.visible.length,card:stationCard,empty:emptyHTML(),more:state.visible.length > shown.length ? `<button type="button" class="button show-more" data-action="more">충전소 더 보기 (${shown.length.toLocaleString('ko-KR')} / ${state.visible.length.toLocaleString('ko-KR')})</button>` : ''});
-  list.scrollTop = previousListScroll;
+  workspace.scroller.scrollTop = previousListScroll;
+  workspace?.sync(shown,$('stationDialog').open?state.selectedId:null);
   syncAds();
   if (state.selectedId) queueSelectedListReveal(state.selectedId);
   const warningCodes = new Set((state.manifest?.warnings || []).map(item => item.code));
@@ -567,7 +569,7 @@ async function changeFilters(patch) {
   state.listLimit = 60;
   if (reload) await loadRegions();
   render();
-  $('listContent').scrollTop = 0;
+  if(workspace)workspace.scroller.scrollTop=0;
   const station = currentStation();
   if (station && $('stationDialog').open) renderDetails(station);
 }
@@ -621,12 +623,8 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
       $('detailContent').dataset.stationId = '';
       $('detailContent').innerHTML = `<div class="detail-toolbar"><h2 id="detailTitle">${esc(station.name)}</h2><button class="icon-button close-detail" type="button" data-action="close" aria-label="충전소 상세 닫기">${icon('close')}</button></div><div class="loading-state"><span class="loader"></span><p>충전소 상세 정보를 불러오고 있습니다</p></div>`;
       if (!$('stationDialog').open) $('stationDialog').show();
+      workspace?.open(id);
       syncAds();
-      if (mobileFocus?.isActive()) {
-        $('appLayout').classList.add('mobile-map');
-        mobileFocus.openDetail();
-        mobileFocus.decorateDetail();
-      }
       $('stationDialog').scrollTop = 0;
     }
     try {
@@ -647,37 +645,25 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
   state.navigationRevision++;
   state.selectedId = id;
   preserveSelectedView = preserveView;
-  const index = state.visible.findIndex(item => String(item.id) === String(id));
-  if (origin === 'map' && index >= state.listLimit) state.listLimit = Math.ceil((index + 1) / 60) * 60;
   render();
   if (hasCoordinates(station) && !preserveView) map?.focus(station, { zoom: origin === 'scroll' ? map?.getZoom?.() || 14 : Math.max(16, map?.getZoom?.() || 16) });
   renderDetails(station);
   // Nonmodal panel preserves an interactive, unblurred map and list.
   if (!$('stationDialog').open) $('stationDialog').show();
+  workspace?.open(id);
   syncAds();
-  if (mobileFocus?.isActive()) {
-    $('appLayout').classList.add('mobile-map');
-    mobileFocus.openDetail();
-    mobileFocus.decorateDetail();
-  }
   queueSelectedListReveal(id);
   void refreshSelectedStatus();
 }
 
-function closeDetails({ fromHistory = false } = {}) {
-  if (mobileFocus?.isActive() && !fromHistory && mobileFocus.requestHistoryClose()) return;
+function closeDetails(keepSelection = false) {
   state.detailEpoch++;
   state.detail = null;
   cancelSelectedListReveal();
   if ($('stationDialog').open) $('stationDialog').close();
   syncAds();
   document.body.append($('toast'));
-  if (mobileFocus?.isActive()) {
-    preserveSelectedView = true;
-    mobileFocus.afterDetailClosed({ fromHistory: true });
-    map?.setStations(state.visible, { selectedId: state.selectedId, summaries: state.summaries });
-    return;
-  }
+  if (keepSelection) return;
   state.selectedId = null;
   preserveSelectedView = false;
   map?.setStations(state.visible, { selectedId: null, summaries: state.summaries });
@@ -743,6 +729,7 @@ function renderDetails(station) {
       <div class="detail-actions">${nav ? `<a class="button primary" href="${esc(naver)}" target="_blank" rel="noopener noreferrer">${icon('nav')}네이버 지도</a><a class="button" href="${esc(kakao)}" target="_blank" rel="noopener noreferrer">카카오 길찾기</a>` : `<button class="button" type="button" data-action="${demo ? 'demo-navigation' : 'missing-location'}">${icon('nav')}${demo ? '예시 위치' : '위치 미확인'}</button>`}
         <button class="button icon-only" type="button" data-action="detail-favorite" aria-label="${state.favorites.has(station.id) ? '저장 해제' : '충전소 저장'}" aria-pressed="${state.favorites.has(station.id)}">${icon('bookmark')}</button>
         <button class="button icon-only" type="button" data-action="share" aria-label="충전소 공유">${icon('share')}</button></div></div>
+    ${comparison.button(station,esc)}
     ${demo ? '<div class="detail-demo"><strong>화면 체험용 가상 정보입니다.</strong><br>실제 충전소나 이용 가능한 충전 상태를 나타내지 않습니다.</div>' : ''}
     <section class="detail-section"><h3>충전 상태 한눈에</h3>${statusSummaryHTML(station, region, options)}</section>
     <section class="detail-section"><h3>방문 전 확인</h3><div class="visit-checks">
@@ -785,7 +772,6 @@ function renderDetails(station) {
     dialog.scrollTop = sameStation ? scrollTop : 0;
   }
   updateCost();
-  mobileFocus?.decorateDetail();
 }
 
 async function copyText(text, success = '복사했습니다.') {
@@ -818,31 +804,11 @@ async function shareStation(station) {
   await copyText(url.href, '충전소 공유 링크를 복사했습니다.');
 }
 
-function setMobileView(view) {
-  const mobile = window.matchMedia?.('(max-width:760px)').matches;
-  if (mobile && mobileFocus) {
-    $('appLayout').classList.add('mobile-map');
-    $('mapTab').classList.toggle('active', view === 'map');
-    $('listTab').classList.toggle('active', view === 'list');
-    $('mapTab').setAttribute('aria-pressed', String(view === 'map'));
-    $('listTab').setAttribute('aria-pressed', String(view === 'list'));
-    if (view === 'list') mobileFocus.openList(false);
-    else mobileFocus.enterBrowse();
-    requestAnimationFrame(() => map?.resize());
-    syncAds();
-    return;
-  }
-  $('appLayout').classList.toggle('mobile-map', view === 'map');
-  $('mapTab').classList.toggle('active', view === 'map'); $('listTab').classList.toggle('active', view !== 'map');
-  $('mapTab').setAttribute('aria-pressed', String(view === 'map')); $('listTab').setAttribute('aria-pressed', String(view !== 'map'));
-  if (view === 'map') requestAnimationFrame(() => map?.resize());
-  syncAds();
-}
+function setMobileView(view) { workspace?.ui.setMode(view); }
 
 async function initializeMap() {
   try {
     map = await createMap({ container: $('map'), config, onSelect: id => selectStation(String(id), { origin: 'map' }), onBoundsChange: mapBoundsChanged, onBackgroundClick: () => { if ($('stationDialog').open) closeDetails(); }, onError: error => { if (error?.recoverable) return; $('mapMessage').textContent = error?.message || '지도를 불러오지 못했습니다. 충전소 목록을 이용해 주세요.'; $('mapMessage').hidden = false; } });
-    mobileFocus?.syncMapCapabilities();
     const selected = currentStation();
     if (selected && !preserveSelectedView && hasCoordinates(selected)) map.focus(selected, { zoom: 16 });
     else if (sharedView) map.setCenter(sharedView.center, sharedView.zoom);
@@ -861,7 +827,7 @@ async function initializeMap() {
 }
 
 function bindEvents() {
-  listScrollSelection = bindListScrollSelection($('listContent'),selectScrolledStation,{onIntent:()=>{selectionOrigin='scroll';cancelSelectedListReveal();},onUserScroll:()=>{bottomAd.setReading(true);}});
+  listScrollSelection = bindListScrollSelection(workspace.scroller,selectScrolledStation,{onIntent:()=>{selectionOrigin='scroll';cancelSelectedListReveal();},onUserScroll:()=>{bottomAd.setReading(true);}});
   $('searchForm').addEventListener('submit', event => { event.preventDefault(); clearTimeout(inputTimer); changeFilters({ query: $('searchInput').value }); });
   $('searchInput').addEventListener('input', event => { const query = event.target.value; state.filters.query = query; clearTimeout(inputTimer); inputTimer = setTimeout(() => changeFilters({ query }), 200); });
   $('clearSearch').addEventListener('click', () => { clearTimeout(inputTimer); changeFilters({ query: '' }); $('searchInput').focus(); });
@@ -874,7 +840,7 @@ function bindEvents() {
   $('freeParkingCheck').addEventListener('change', event => changeFilters({ freeParking: event.target.checked }));
   $('availableToggle').addEventListener('click', () => changeFilters({ available: !state.filters.available }));
   $('unrestrictedToggle').addEventListener('click', () => changeFilters({ unrestricted: !state.filters.unrestricted }));
-  $('favoriteToggle').addEventListener('click', () => changeFilters({ favorites: !state.filters.favorites }));
+  $('favoriteToggle').addEventListener('click', () => workspace.ui.setWorkspace(state.filters.favorites?'search':'saved'));
   $('filtersToggle').addEventListener('click', () => {
     if (!$('filterDialog').open) $('filterDialog').showModal();
     syncAds();
@@ -912,7 +878,7 @@ function bindEvents() {
   $('listContent').addEventListener('click', event => {
     const button = event.target.closest('[data-action]'); if (!button) return;
     const action = button.dataset.action;
-    if (action === 'select') selectStation(button.dataset.id);
+    if (action === 'select'&&!button.classList.contains('hn-row')) selectStation(button.dataset.id);
     else if (action === 'favorite') favorite(button.dataset.id);
     else if (action === 'reset') resetFilters();
     else if (action === 'refresh') refresh();
@@ -978,6 +944,44 @@ function bindEvents() {
   window.addEventListener('storage', event => { if (event.key === favoriteKey) { state.favorites = readFavorites(); render(); } });
 }
 
+const controlsBox=document.createElement('div');
+controlsBox.className='service-controls';
+document.querySelector('.sidebar').append(controlsBox);
+for(const node of document.querySelectorAll('.search-panel,.search-controls,.results-heading,#resultNotice,.list-meta,.map-topbar,.map-top,.map-search,.power-legend,.map-legend'))controlsBox.append(node);
+controlsBox.querySelector('form').classList.add('search-form-hidden');
+workspace=mountWorkspace({
+  history:true,
+  host:$('appLayout'),title:'충전한눈',map:()=>map,
+  list:$('listContent'),input:$('searchInput'),searchForm:$('searchForm'),detail:$('stationDialog'),
+  actionSelector:'.station-name',select:selectStation,close:()=>{if(state.selectedId)closeDetails(true)},
+  onScrollSelect:selectScrolledStation,
+  controls:{share:async()=>{const url=new URL(location.href);const point=map?.getCenter();
+    if(point){url.searchParams.set('lat',point.lat);url.searchParams.set('lng',point.lng);url.searchParams.set('z',map.getZoom())}
+    await copyText(url.href,'지도 링크를 복사했습니다.')},plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:api=>{
+      map?.toggleMapType?.();
+      api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
+    }},
+  refresh:()=>refresh(),modeChanged:()=>{
+    syncAds();
+    if (selectionOrigin==='scroll' && state.selectedId) requestAnimationFrame(()=>{
+      if(workspace.ui.root.dataset.mode!=='map'||workspace.ui.root.dataset.sheet!=='focus')return;
+      const station=state.visible.find(row=>row.id===state.selectedId);
+      map?.resize();
+      if(station && hasCoordinates(station))map?.focus(station,{zoom:map.getZoom()});
+    });
+  },
+  workspace:next=>changeFilters({favorites:next==='saved'}),
+  viewChanged:mode=>{$('listContent').dataset.density=mode==='compact'?'simple':mode},
+  menu:[{label:'상세 필터',icon:'filter',run:()=>$('filtersToggle').click()},
+    {label:'다시 불러오기',icon:'refresh',run:()=>refresh()},
+    {label:'수집 현황',icon:'list',run:()=>location.assign('./data-status.html')},
+    {label:'개인정보 처리방침',icon:'list',run:()=>location.assign('./privacy.html')}],
+  filters:controlsBox,canvas:document.querySelector('.map-section'),rowSelector:'.station-card',
+  footer:document.querySelector('.sidebar-footer'),
+  saved:{label:'관심 충전소',icon:'saved',run:a=>{a.setWorkspace(a.root.dataset.workspace==='saved'?'search':'saved');if(matchMedia('(max-width:1000px)').matches)a.setMode('list')}},
+  compare:()=>document.querySelector('.station-views [data-open]').click()
+});
+workspace.ui.root.querySelector('.hn-tools').after(document.querySelector('.station-tools'));
 bindEvents();
 setMode();
 // On mobile the default list tab hides the SDK canvas (zero geometry).
@@ -993,5 +997,5 @@ function startPolling() {
 }
 startPolling();
 welcomeAd.start();
-window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(boundsTimer); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();mobileFocus?.destroy();bottomAd.destroy();adManager.destroy();} });
+window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(boundsTimer); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });

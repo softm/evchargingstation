@@ -11,7 +11,7 @@ export function mountListAds({root,manager,doc=document}) {
     if(i){host.id=`adfitBanner${i+1}`;host.className='adfit-banner';host.setAttribute('aria-label','광고');host.innerHTML='<span class="adfit-label">광고</span><div class="adfit-creative"></div>';root.append(host);}
     host.dataset.afterStation=String(position);hosts.push(host);
     const segment=i===0?after:doc.createElement('div');if(i){segment.id=`listAfterAd${i+1}`;root.append(segment);}segments.push(segment);
-    slots.push(manager.slot({host,root,name:`list${i+1}`,unit:manager.config.units[`list${i+1}`]}));
+    slots.push(manager.slot({host,root:null,name:`list${i+1}`,unit:manager.config.units[`list${i+1}`]}));
   }
   if (!positions.length) {first.hidden=true;after.innerHTML='';}
   return {render({shown,total,card,empty='',more=''}) {

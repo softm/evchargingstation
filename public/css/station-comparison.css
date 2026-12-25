@@ -1,0 +1,29 @@
+.station-tools{position:relative;flex:none;background:white;color:#193e35;z-index:3}
+body.h2-list-sheet .workspace>.sidebar>.station-tools{display:block!important}
+.station-views,.station-tools .hn-compare-heading,.station-tools .hn-compare-actions,.station-compare header,.station-compare .hn-diff-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 9px}
+.station-tools button,.station-compare button,button[data-station-compare]{font:inherit;font-weight:650;font-size:13px;color:#125545;background:#f2f7f5;border:1px solid #d4e3df;border-radius:9px;padding:6px 9px;min-height:36px;cursor:pointer}
+.station-tools button[aria-pressed=true],button[data-station-compare][aria-pressed=true],.station-tools .hn-compare-open,.station-compare button[aria-pressed=true]{background:#075b52;color:white}
+.station-tools [data-open]{margin-left:auto}
+.station-tools .hn-compare-tray{position:absolute;inset:100% 6px auto;background:white;padding:6px;border-radius:14px;border:1px solid #ccdcd8;box-shadow:0 10px 30px #173e3829}
+.station-tools .hn-compare-restore{display:none}
+.station-tools .hn-compare-names{display:flex;flex-wrap:wrap;gap:5px;padding:4px 9px}
+.station-tools .hn-compare-item{background:#eaf5f1;border-radius:6px;padding:4px;font-size:12px;overflow-wrap:anywhere}
+.station-compare{width:min(94vw,940px);max-height:85dvh;margin:auto;border:none;border-radius:18px;padding:12px;color:#173e38;background:white}
+.station-compare::backdrop{background:#0b232880}
+.station-compare .hn-comparison-scroll{overflow:auto;max-height:68dvh}
+.station-compare table{border-spacing:0;width:100%;font-size:14px}
+.station-compare :is(th,td){min-width:155px;text-align:left;padding:12px;border-bottom:1px solid #d9e6e1;background:white}
+.station-compare th:first-child{position:sticky;left:0;min-width:85px;background:#eff6f3}
+.station-compare tr[data-diff=true] td{background:#fff9e8}
+.station-compare .hn-comparison-title{display:block;margin:5px 0}
+.station-compare svg{width:14px;height:14px}
+.station-card [data-station-compare]{margin-top:5px;position:relative;z-index:2}
+[data-density=rows] .station-card,[data-density=simple] .station-card{padding-block:7px}
+[data-density=rows] :is(.card-tags,.address,.station-address),[data-density=simple] :is(.card-specs,.card-tags,.station-address,.address,.card-facts,.card-update){display:none}
+[data-density=simple] .station-card :is(h2,.station-name){font-size:15px;margin-block:2px}
+@media(max-width:1000px){.station-tools .hn-compare-tray{display:none}.station-views button{padding-inline:6px;font-size:12px}}
+
+body.h2-map-full .mobile-focus-dock:has(.station-quick-compare){grid-template-columns:repeat(4,minmax(0,1fr))}
+body.h2-map-full .mobile-focus-dock:has(.station-quick-compare) button,body.map-focus-enabled .map-focus-dock:has(.station-quick-compare) button{gap:3px;padding-inline:2px;white-space:nowrap}
+.station-quick-compare svg{height:17px;width:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+@media(max-width:380px){body.h2-map-full .mobile-focus-dock:has(.station-quick-compare) button,body.map-focus-enabled .map-focus-dock:has(.station-quick-compare) button{flex-direction:column;font-size:11px}}

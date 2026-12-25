@@ -12,7 +12,7 @@ const browser=await chromium.launch({headless:true});
 const results=[];
 
 async function state(page,value){
-  await page.waitForFunction(expected=>document.querySelector('#appLayout')?.dataset.mapFocusState===expected,value);
+  await page.waitForFunction(expected=>document.querySelector('.service-ui')?.dataset.sheet===expected,value);
 }
 async function drag(page,selector,deltaY){
   const handle=page.locator(selector);
@@ -35,11 +35,16 @@ try{
     try{
       await page.goto(`${base}?region=11&sort=name&lat=37.5665&lng=126.978&z=15`,{waitUntil:'domcontentloaded'});
       await page.locator('.ev-map-pin').first().waitFor({state:'attached',timeout:90000});
-      await state(page,'map-browse');
-      assert.equal(await page.locator('body').getAttribute('data-map-focus-state'),'map-browse');
-      assert.equal(await page.locator('.search-panel').isVisible(),true);
-      assert.equal(await page.locator('.map-focus-dock').isVisible(),true);
-
+      await state(page,'focus');
+      await page.locator('.hn-float button').first().waitFor();
+      const provider=await page.locator('#map').getAttribute('data-map-provider');
+      if(provider==='naver'){
+        const typeButton=page.locator('.hn-filterrow [data-action=layers]');
+        await typeButton.click();
+        assert.equal(await typeButton.getAttribute('aria-pressed'),'true');
+        await typeButton.click();
+        assert.equal(await typeButton.getAttribute('aria-pressed'),'false');
+      }
       const target=await (await page.waitForFunction(()=>{
        const map=document.querySelector('#map').getBoundingClientRect();
        const points=[...document.querySelectorAll('.ev-map-pin')].map(pin=>{
@@ -53,94 +58,36 @@ try{
       assert.ok(target,'a selectable marker must be visible');
       await page.locator(`.ev-map-pin[data-station-id=${JSON.stringify(target)}]`).click();
       await page.locator('#stationDialog[open]').waitFor();
-      await state(page,'focus-detail');
-      assert.equal(await page.locator('.search-panel').isVisible(),false);
-      assert.equal(await page.locator('.focus-detail-expand').isVisible(),true);
+      const detail=page.locator('.hn-detail[open]');
+      await detail.waitFor();
       await page.waitForFunction(id=>{
-        const pin=document.querySelector(`.ev-map-pin.is-selected[data-station-id="${CSS.escape(id)}"]`);
-        return pin&&pin.querySelector('.ev-map-pin-label')&&!pin.querySelector('.ev-map-pin-label').hidden;
+        const pin=document.querySelector('.ev-map-pin.is-selected');
+        return pin?.dataset.stationId===id&&!pin.querySelector('.ev-map-pin-label').hidden;
       },target);
-
-      const compact=await page.evaluate(()=>{
-        const sheet=document.querySelector('#stationDialog').getBoundingClientRect();
-        const pin=document.querySelector('.ev-map-pin.is-selected').getBoundingClientRect();
-        return {sheetHeight:sheet.height,pinBottom:pin.bottom,sheetTop:sheet.top,overflow:document.documentElement.scrollWidth>innerWidth};
-      });
-      assert.ok(compact.pinBottom<compact.sheetTop,'selected marker must remain above the detail sheet');
-      assert.equal(compact.overflow,false);
-
-      await page.locator('.focus-detail-expand').click();
-      await state(page,'expanded-tools');
-      assert.equal(await page.locator('.search-panel').isVisible(),true);
-      assert.equal(await page.locator('.map-focus-advanced').isVisible(),true);
-      const expandedHeight=await page.locator('#stationDialog').evaluate(node=>node.getBoundingClientRect().height);
-      assert.ok(expandedHeight>compact.sheetHeight+80,'expanded detail sheet must grow');
-
-      await page.keyboard.press('Escape');
-      await state(page,'focus-detail');
-      assert.equal(await page.locator('#stationDialog').evaluate(node=>node.open),true,'first Escape only collapses expanded detail');
-
-      await page.locator('.focus-detail-expand').click();
-      await state(page,'expanded-tools');
-      await page.locator('.focus-detail-expand').click();
-      await state(page,'focus-detail');
-      await drag(page,'#stationDialog > .focus-sheet-handle',-90);
-      await state(page,'expanded-tools');
-      await drag(page,'#stationDialog > .focus-sheet-handle',90);
-      await state(page,'focus-detail');
-
-      const provider=await page.locator('#map').getAttribute('data-map-provider');
-      if(provider==='naver'){
-        const typeButton=page.locator('[data-focus-action="map-type"]');
-        assert.equal(await typeButton.isVisible(),false,'map type is advanced-only while compact detail is open');
-        await page.locator('.focus-detail-expand').click();
-        await state(page,'expanded-tools');
-        assert.equal(await typeButton.isVisible(),true);
-        const before=await typeButton.getAttribute('aria-pressed');
-        await typeButton.click();
-        const after=await typeButton.getAttribute('aria-pressed');
-        assert.notEqual(after,before,'Naver map type button must toggle the real SDK map type');
-        await page.locator('.focus-detail-expand').click();
-        await state(page,'focus-detail');
+      const expand=detail.locator('.hn-expand');
+      for(const value of ['true','false']){
+        await expand.click();
+        assert.equal(await expand.getAttribute('aria-expanded'),value);
       }
-
-      await page.locator('#stationDialog [data-action="close"]').click();
-      await state(page,'map-browse');
-      await page.waitForFunction(()=>!document.querySelector('#stationDialog')?.open);
-      assert.equal(await page.locator(`.ev-map-pin.is-selected[data-station-id=${JSON.stringify(target)}]`).count(),1,'closing detail must retain selected marker');
-
-      await page.locator('[data-focus-action="list"]').click();
-      await state(page,'list-sheet');
-      assert.equal(await page.locator('#results').isVisible(),true);
-      await drag(page,'#results .focus-sheet-handle',-90);
-      await state(page,'list-sheet-expanded');
-      const listHeight=await page.locator('#results').evaluate(node=>node.getBoundingClientRect().height);
-      assert.ok(listHeight>viewport.height*.65,'expanded list sheet should occupy most of the viewport');
-
-      const listTarget=page.locator('#listContent [data-action="select"]').first();
-      await listTarget.waitFor({state:'visible'});
-      await listTarget.click();
-      await page.locator('#stationDialog[open]').waitFor();
-      await state(page,'focus-detail');
-      await page.keyboard.press('Escape');
-      await state(page,'map-browse');
-      await page.waitForFunction(()=>!document.querySelector('#stationDialog')?.open);
-
-      await page.locator('.map-focus-dock [data-focus-action="collapse"]').click();
-      await state(page,'map-collapsed');
-      assert.equal(await page.locator('.search-panel').isVisible(),false);
-      assert.equal(await page.locator('.map-focus-expand-fab').isVisible(),true);
-
-      await page.locator('.ev-map-pin.is-selected').click();
-      await page.locator('#stationDialog[open]').waitFor();
-      await state(page,'focus-detail');
-      await page.locator('#stationDialog [data-action="close"]').click();
-      await state(page,'map-collapsed');
-      await page.waitForFunction(()=>!document.querySelector('#stationDialog')?.open);
-      assert.equal(await page.locator('.map-focus-expand-fab').isVisible(),true,'detail close restores the prior collapsed map state');
-
-      await page.locator('.map-focus-expand-fab').click();
-      await state(page,'map-browse');
+      await detail.locator('.hn-close').click();
+      await page.locator('#stationDialog[open]').waitFor({state:'hidden'});
+      assert.equal(await page.locator('.ev-map-pin.is-selected').getAttribute('data-station-id'),target);
+      await page.locator('.hn-float button').first().click();
+      await state(page,'split');
+      await drag(page,'.hn-grip',-155);
+      await state(page,'list');
+      assert.ok(await page.locator('.hn-panel').evaluate(e=>e.clientHeight)>viewport.height*.60);
+      await page.locator('.hn-list .hn-row').first().click();
+      await detail.waitFor();
+      assert.equal(await page.evaluate(()=>window.hannunMapHost.handleBack()),true);
+      await page.locator('#stationDialog[open]').waitFor({state:'hidden'});
+      await page.locator('.hn-grip').press('Home');
+      await state(page,'focus');
+      await page.locator('.hn-toggle').click();
+      await page.locator('.hn-menu button').filter({hasText:'검색 조건'}).click();
+      await page.locator('.service-filters #regionSelect').waitFor();
+      await page.locator('.service-filters>button').click();
+      await state(page,'focus');
 
       await page.screenshot({path:resolve(out,`map-focus-${name}.png`),fullPage:true});
       assert.deepEqual(errors,[]);
