@@ -36,7 +36,7 @@ createServer(tls,async(req,res)=>{
   if(req.url==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(app);return}
   if(!/^\/api\/(health|status\?stationId=[A-Za-z0-9_-]{1,40}&region=\d{2})$/.test(req.url))return reject(404)
   try{
-    const upstream=local?await local(new Request(origin+req.url)):await fetch('https://evchargingstation-status.vercel.app'+req.url,
+    const upstream=local?await local(new Request(origin+req.url)):await fetch('https://evchargingstation-status.softm.workers.dev'+req.url,
       {signal:AbortSignal.timeout(12000),redirect:'error'})
     const data=await upstream.json()
     res.setHeader('Content-Type','application/json')
