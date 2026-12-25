@@ -1,5 +1,5 @@
-import {focusCenter} from '../public/vendor/hannun-map-0.4.31/popup.mjs';
-import {fit} from '../public/vendor/hannun-map-0.4.31/placement.mjs';
+import {focusCenter} from '../public/vendor/hannun-map-0.4.32/popup.mjs';
+import {fit} from '../public/vendor/hannun-map-0.4.32/placement.mjs';
 /** SOFTM-EV-MAP-TEST START 날짜:20261019 : 실제 탐색에서 생기는 번호 불일치·잘못된 좌표·상세 이동 재조회 회귀를 검증 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
