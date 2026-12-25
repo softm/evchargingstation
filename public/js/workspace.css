@@ -36,9 +36,6 @@
 .service-controls :is(.search-panel,.search-controls,.list-meta,.results-heading){display:block!important;height:auto;padding:6px 10px}
 .service-controls .search-form-hidden,.service-ui .station-views,.service-ui .map-topbar,.service-ui .map-top,.service-ui .map-search,.service-ui #searchThisArea,.service-ui #mobile-focus-dock,.service-ui .map-legend,.service-ui .power-legend{display:none!important}
 .service-ui .hn-panel>.station-tools{flex:none}
-.service-ui .station-tools .hn-compare-tray{position:relative;inset:auto;max-height:160px;overflow:auto}
-.service-ui .station-tools .hn-compare-restore:not([hidden]){display:flex;gap:6px;margin:3px auto;align-items:center}
-.service-ui .station-tools .hn-compare-restore svg{width:16px;height:16px}
 .service-ui .hn-panel .sidebar-footer{font-size:11px;flex:none}
 @media(max-width:1000px){
  .service-ui .hn-tools .service-bar,.service-ui .hn-panel .sidebar-footer,.service-ui .station-tools{display:none!important}
@@ -63,8 +60,6 @@ body:has(.service-ui)>:is(.app-header,.topbar){position:static;flex:none;height:
 body:has(.service-ui)>:is(.app-header,.topbar) .brand{font-size:16px}
 body:has(.service-ui)>main:has(.service-ui){display:block;position:relative;inset:auto;height:auto;flex:1;min-height:0;width:100%;padding:0;margin:0;max-width:none}
 body:has(.service-ui)>main>.sidebar{display:none!important}
-.service-ui .hn-panel .station-tools .hn-compare-tray{width:100%;transform:none;left:auto;top:auto;bottom:auto;right:auto}
-.service-ui .hn-panel .station-tools .hn-compare-restore{position:static;transform:none;width:auto;writing-mode:horizontal-tb}
 .service-ui .hn-panel .station-tools [hidden]{display:none!important}
 .service-ui .hn-canvas .map-section{flex:1}
 .service-controls .quick-filters,.service-controls .filter-chips{flex-wrap:wrap}

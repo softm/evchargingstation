@@ -997,7 +997,7 @@ workspace=mountWorkspace({
   saved:{label:'관심 충전소',icon:'saved',run:a=>{a.setWorkspace(a.root.dataset.workspace==='saved'?'search':'saved');}},
   compare:()=>document.querySelector('.station-views [data-open]').click()
 });
-workspace.ui.root.querySelector('.hn-tools').after(document.querySelector('.station-tools'));
+comparison.mountOverlay(workspace.ui.root);
 bindEvents();
 setMode();
 // On mobile the default list tab hides the SDK canvas (zero geometry).
