@@ -44,9 +44,14 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
   quick.append(mapIcon(document,'compare'),caption);
   quick.onclick=show;
   dock?.insertBefore(quick,dock.lastElementChild);
-  const tray=mountCompareTray(tools,{onOpen:show,onClear:()=>{
-    if(window.confirm('담은 충전소를 모두 비울까요?')){items=[];update()}
-  }});
+  let tray;
+  function mountOverlay(root){
+    root.querySelector('.hn-tools').after(tools);
+    tray=mountCompareTray(root,{limit:4,onOpen:show,onClear:()=>{
+      if(window.confirm('담은 충전소를 모두 비울까요?')){items=[];update()}
+    }});
+    refresh();
+  }
   function density(mode){
     list.dataset.density=mode;
     for(const b of tools.querySelectorAll('[data-density]'))b.setAttribute('aria-pressed',String(b.dataset.density===mode));
@@ -58,8 +63,7 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
     open.textContent='비교함 '+items.length;
     caption.textContent='비교 '+items.length;
     quick.setAttribute('aria-label','담은 충전소 '+items.length+'곳 비교');
-    tray.update(items);
-    collapseForDetail();
+    tray?.update(items);
     for(const b of document.querySelectorAll('[data-station-compare]')){
       const i=items.findIndex(x=>x.id===b.dataset.stationCompare);
       b.setAttribute('aria-pressed',String(i>=0));
@@ -79,11 +83,7 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
     }
     update();
   });
-  const collapseForDetail=()=>{if(!detail.hidden&&(!detail.matches('dialog')||detail.open))tray.collapse()};
-  const observer=new MutationObserver(collapseForDetail);
-  observer.observe(detail,{attributes:true,attributeFilter:['open','hidden']});
-  refresh();
-  return {refresh,button(row,escape){
+  return {mountOverlay,refresh,button(row,escape){
     const i=items.findIndex(x=>x.id===String(row.id));
     return '<button type="button" data-station-compare="'+escape(row.id)+'" data-station-name="'+escape(row.name)+'" aria-pressed="'+(i>=0)+'">'+(i<0?'＋ 담기':(i+1)+' · 빼기')+'</button>';
   }};

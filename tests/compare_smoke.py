@@ -45,8 +45,29 @@ with sync_playwright() as playwright:
         for i in range(2):
             add.nth(i).click()
             expect(add.nth(i)).to_have_attribute("aria-pressed","true")
-            if page.locator(".hn-compare-close").is_visible():
-                page.locator(".hn-compare-close").click()
+            tray=page.locator(".service-ui > .hn-compare-tray")
+            dock=page.locator(".service-ui > .hn-compare-restore")
+            if width == 390:
+                expect(dock).to_be_visible()
+                dock.click()
+            expect(tray).to_be_visible()
+            expect(tray).to_have_css("position","absolute")
+            expect(tray.locator(".hn-compare-item")).to_have_count(i+1)
+            tray.locator(".hn-compare-close").click()
+            expect(dock).to_be_visible()
+        page.locator(".hn-segment [data-mode=map]").click()
+        expect(dock).to_be_visible()
+        if width == 390:
+            assert dock.bounding_box()["x"] > width / 2
+        page.locator(".hn-segment [data-mode=list]").click()
+        dock.click()
+        tray.locator(".hn-compare-open").click()
+        expect(page.locator(".station-compare")).to_be_visible()
+        page.locator(".station-compare header button").click()
+        page.locator('.hn-row').first.click()
+        expect(tray).to_be_hidden()
+        if width == 1360: expect(dock).to_be_visible()
+        page.locator('.hn-close').click()
         page.locator(".hn-bottomnav button:last-child" if width==390 else ".service-bar button:nth-child(2)").click()
         expect(page.locator(".station-compare .hn-comparison-title")).to_have_count(2)
         page.locator(".hn-diff-bar button").click()
