@@ -1,6 +1,6 @@
 /** SOFTM-EV-MAP START 날짜:20261019 : 돌봄한눈의 선택 위치 보존과 배치 계산을 두 실제 지도 제공자에 공통 적용 */
-import * as geometry from '../vendor/hannun-map-0.4.31/popup.mjs';
-import * as placement from '../vendor/hannun-map-0.4.31/placement.mjs';
+import * as geometry from '../vendor/hannun-map-0.4.32/popup.mjs';
+import * as placement from '../vendor/hannun-map-0.4.32/placement.mjs';
 
 const INITIAL_CENTER = Object.freeze({ lat: 37.5665, lng: 126.978 });
 export const DEFAULT_BROWSE_ZOOM = 15;
@@ -69,7 +69,7 @@ export function createViewportGate() {
 
 export const markerScale = zoom => zoom < 14 ? 'dot' : zoom < 16 ? 'pin' : zoom < 18 ? 'name' : 'detail';
 export const markerDetailLevel = zoom => zoom >= 18 ? 2 : zoom >= 16 ? 1 : 0;
-import {labelBudget} from '../vendor/hannun-map-0.4.31/markers.mjs';
+import {labelBudget} from '../vendor/hannun-map-0.4.32/markers.mjs';
 export {labelBudget};
 export const compareMarkerLabels = (a, b, retained = new Map()) => Number(b.selected) - Number(a.selected)
   || Number(retained.has(b.id)) - Number(retained.has(a.id)) || a.id.localeCompare(b.id);

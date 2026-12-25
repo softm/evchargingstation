@@ -1,3 +1,5 @@
+import {bindConditionIndicator} from '../vendor/hannun-map-0.4.32/condition-indicator.mjs';
+import {mapIcon as sharedIcon} from '../vendor/hannun-map-0.4.32/icons.mjs';
 import {mountStationFilters} from './filters.js';
 import { createMap, parseSharedView, DEFAULT_BROWSE_ZOOM } from './map.js';
 import { revealSelectedCard, bindListScrollSelection } from './selection.js';
@@ -271,6 +273,7 @@ async function refreshSelectedStatus() {
   if (current && !current.summaryOnly) renderDetails(current);
 }
 
+const indicator=bindConditionIndicator(document.querySelector('.map-focus-expand-fab'),sharedIcon);
 const updateChips=mountStationFilters({defaults:DEFAULT_FILTERS,change:changeFilters,reset:resetFilters});
 function updateControls() {
   $('availableToggle').setAttribute('aria-pressed', String(state.filters.available));
@@ -289,7 +292,8 @@ function updateControls() {
   $('searchLabel').textContent = state.region === 'all' ? '전국 충전소명 또는 주소 검색' : state.region === 'auto' ? '충전소명 또는 주소 검색 · 입력하면 전국 검색' : '선택한 지역의 충전소명 또는 주소 검색';
   $('searchInput').placeholder = state.region === 'all' || state.region === 'auto' ? '충전소명·주소 전국 검색' : '선택 지역 충전소명·주소 검색';
   const count = Number(Boolean(state.filters.minPower)) + Number(state.filters.freeParking) + Number(state.filters.open24) + Number(Boolean(state.filters.speed)) + Number(Boolean(state.filters.operator));
-  updateChips(state.filters);
+  const applied=updateChips(state.filters);
+  indicator.update({active:applied || !['all','auto'].includes(state.region)});
   $('extraFilterCount').textContent = count;
   $('extraFilterCount').hidden = !count;
   for (const id of ['refreshButton', 'mapRefreshButton']) {

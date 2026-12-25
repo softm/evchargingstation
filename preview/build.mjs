@@ -12,11 +12,11 @@ const pinned={
  'placement.mjs':'765cb38ff15a6bc8674bbb1693c9b6cbc1b8871ceca6bf77ff0075fd7803360d',
  'popup.mjs':'4730aa9282f1d5339ae825c7b9157d2dda17b8c651adb64cb8ec85f2c5c04e0e',
  'filter-popup.mjs':'0a2eade37720645b91109f5e041b7f53696b5ddfa8985e1767b62aea242b3dbe',
- 'ui.css':'9ec5909ca1b0ba1a302e05e9ee9a9bf94c5d2a67b8a41425d6f7ff12b7440d7f'
+ 'ui.css':'6f48ab0e403eb9f4d39c9c4c9d222503b7061c9dc63298e9a639408ec5943e75'
 }
 function shared(path){
  const data=load(lib+'/src/'+path)
- assert.equal(createHash('sha256').update(data).digest('hex'),pinned[path],path+' requires v0.4.31 49e80d2')
+ assert.equal(createHash('sha256').update(data).digest('hex'),pinned[path],path+' requires v0.4.32 39ed7d2')
  return data
 }
 const imports={}
@@ -25,6 +25,7 @@ function add(name,js){
 }
 add('hannun/filters',shared('filter-popup.mjs'))
 
+for(const n of ['icons','condition-indicator'])add('hannun/'+n,load('public/vendor/hannun-map-0.4.32/'+n+'.mjs'))
 add('hannun/geo',shared('geo.mjs'))
 add('hannun/markers',shared('markers.mjs').replace("'./geo.mjs'","'hannun/geo'").replace("'./placement.mjs'","'hannun/placement'"))
 add('hannun/placement',shared('placement.mjs'))
@@ -32,7 +33,7 @@ add('hannun/popup',shared('popup.mjs'))
 add('ev/live',load('preview/live.mjs'))
 for(const file of readdirSync('public/js').filter(f=>f.endsWith('.js')&&!f.startsWith('data-status'))){
  let code=load('public/js/'+file).replaceAll("'../vendor/homecare/","'vendor/").replace(/(from |import\()['"]\.\//g,"$1'ev/")
- code=code.replace(/'\.\.\/vendor\/hannun-map-0\.4\.31\/([a-z-]+)\.mjs'/g,(_,n)=>"'hannun/"+(n==='filter-popup'?'filters':n)+"'")
+ code=code.replace(/'\.\.\/vendor\/hannun-map-0\.4\.32\/([a-z-]+)\.mjs'/g,(_,n)=>"'hannun/"+(n==='filter-popup'?'filters':n)+"'")
  if(file==='app.js'){
   code=code
    .replace('new URLSearchParams(location.search)',live?"new URLSearchParams(location.search)":"new URLSearchParams('demo=1')")
@@ -53,7 +54,7 @@ const styles=['app','layout','details','map-focus','ads'].map(n=>load('public/cs
 const css=shared('ui.css').split('\n').filter(x=>x.startsWith('.hn-active-filters')).join('\n')
 const body=load('public/index.html').split('<body>')[1].split('</body>')[0]
  .replace('./icon-192.png?v=20261030','data:image/png;base64,'+read('public/icon-192.png').toString('base64'))
- .replaceAll('href="./"','href="#results"').replace('체험 종료','결과 보기').replace('화면 체험 중','공통 v0.4.31 · 미리보기')
+ .replaceAll('href="./"','href="#results"').replace('체험 종료','결과 보기').replace('화면 체험 중','공통 v0.4.32 · 미리보기')
  .replace(/<script[^>]*>[\s\S]*?<\/script>/g,'').replace(/<div class="hannun-startup".*$/m,'')
  .replace(/href="\.\/data-status.html"/g,'href="#results"')
 mkdirSync('.cache',{recursive:true})
@@ -65,7 +66,7 @@ const remote=live?' https://unpkg.com https://*.naver.com https://*.pstatic.net 
 writeFileSync(live?'.cache/ev-map-preview.html':'.cache/ev-preview.html',`<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${live?'upgrade-insecure-requests; ':''}default-src 'none'; style-src 'unsafe-inline'${remote}; script-src 'unsafe-inline' data:${remote}; img-src data: blob:${remote} https://tile.openstreetmap.org; connect-src 'self' https://ev.softm.net https://evchargingstation-status.softm.workers.dev${remote}">
-<title>충전한눈 · 공통 0.4.31 미리보기</title>
+<title>충전한눈 · 공통 0.4.32 미리보기</title>
 <style>${styles}\n${css}
 .ev-preview-state{border-radius:10px;padding:6px 10px;font:600 12px/1.45 system-ui;background:#e6f3ed;color:#174438}
 .search-panel .hn-active-filters{background:white;max-height:82px;overflow:auto}
@@ -73,7 +74,7 @@ ${live?'':`
 #map{background:linear-gradient(145deg,#eaf4ef,#d6e7ea)}
 #map button{white-space:nowrap;position:absolute;transform:translate(-50%,-50%);padding:7px 10px;border-radius:12px;border:2px solid white;background:#106057;color:white;font-weight:700;box-shadow:0 2px 6px #2343}
 #map button[aria-pressed=true]{background:#264db5}
-#map::before{content:"가상 위치도 · v0.4.31";position:absolute;left:16px;bottom:18%;color:#315663}
+#map::before{content:"가상 위치도 · v0.4.32";position:absolute;left:16px;bottom:18%;color:#315663}
 #locateButton,.power-legend,.map-legend,#searchThisArea,.sidebar-footer{display:none!important}
 .search-panel .hn-active-filters{max-height:82px;overflow:auto}
 @media(max-width:760px){#map button{font-size:11px;padding:5px 6px}#map::before{top:6px;bottom:auto;left:auto;right:12px;font-size:11px}.search-panel .hn-active-filters{background:white;border-radius:12px;padding:4px}}
