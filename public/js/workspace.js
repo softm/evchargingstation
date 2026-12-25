@@ -28,7 +28,7 @@ export function mountWorkspace({host,title,canvas,list,input,filters,detail,sele
   }
   button('필터',filter);
 
-  let scroller,catalog=[],previous,requested,inside=false,view,mode;
+  let scroller,catalog=[],previous,requested,inside=false,view,mode,sheet;
   let storage;
   try{storage=localStorage}catch{}
   const ui=mountMapUI(host,{
@@ -114,10 +114,11 @@ export function mountWorkspace({host,title,canvas,list,input,filters,detail,sele
   function reflect(){
     const next=root.dataset;
     if(mode!==next.mode){mode=next.mode;adapt();modeChanged?.(mode);requestAnimationFrame(()=>map()?.resize?.())}
+    if(sheet!==next.sheet){sheet=next.sheet;modeChanged?.(next.mode)}
     if(view!==next.view){view=next.view;viewChanged?.(view)}
     savedButton.setAttribute('aria-pressed',String(next.workspace==='saved'));
   }
-  new MutationObserver(reflect).observe(root,{attributes:true,attributeFilter:['data-mode','data-view','data-workspace']});
+  new MutationObserver(reflect).observe(root,{attributes:true,attributeFilter:['data-mode','data-view','data-workspace','data-sheet']});
   panel.addEventListener('close',()=>{if(!panel.open){requested=null;close()}});
   detail.addEventListener('close',()=>{if(!detail.open&&panel.open)ui.closeDetail()});
   q(root,'.hn-grip').addEventListener('keydown',e=>{

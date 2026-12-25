@@ -94,3 +94,5 @@ body:has(.service-ui)>main:has(.service-ui){margin-bottom:calc(var(--h2-ad-space
  body:has(.service-ui) #hannun-pwa-install{bottom:calc(128px + var(--h2-ad-space,0px) + var(--ev-ad-space,0px) + env(safe-area-inset-bottom,0px))}
  .service-ui .hn-sidebar-controls .quick-filters{display:flex;flex-wrap:wrap}
 }
+.service-ui .hn-canvas .ev-map-tools{display:none}
+@media(max-width:1000px){.service-ui[data-profile=hannun] .hn-detail[open]:not(:modal){z-index:10}}

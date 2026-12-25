@@ -369,6 +369,11 @@ function render() {
   $('resultCount').textContent = state.manifest ? state.visible.length.toLocaleString('ko-KR') : '—';
   $('scopeLabel').textContent = scopeLabel();
   const shown = state.visible.slice(0, state.listLimit);
+  // Keep a distant map selection accessible without creating thousands of DOM rows.
+  if (state.selectedId && !shown.some(row=>row.id===state.selectedId)) {
+    const selected=state.visible.find(row=>row.id===state.selectedId);
+    if (selected) shown.push(selected);
+  }
   const list = $('listContent');
   const previousListScroll = workspace.scroller.scrollTop;
   listScrollSelection?.suppress();
@@ -640,8 +645,6 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
   state.navigationRevision++;
   state.selectedId = id;
   preserveSelectedView = preserveView;
-  const index = state.visible.findIndex(item => String(item.id) === String(id));
-  if (origin === 'map' && index >= state.listLimit) state.listLimit = Math.ceil((index + 1) / 60) * 60;
   render();
   if (hasCoordinates(station) && !preserveView) map?.focus(station, { zoom: origin === 'scroll' ? map?.getZoom?.() || 14 : Math.max(16, map?.getZoom?.() || 16) });
   renderDetails(station);
@@ -653,13 +656,14 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
   void refreshSelectedStatus();
 }
 
-function closeDetails() {
+function closeDetails(keepSelection = false) {
   state.detailEpoch++;
   state.detail = null;
   cancelSelectedListReveal();
   if ($('stationDialog').open) $('stationDialog').close();
   syncAds();
   document.body.append($('toast'));
+  if (keepSelection) return;
   state.selectedId = null;
   preserveSelectedView = false;
   map?.setStations(state.visible, { selectedId: null, summaries: state.summaries });
@@ -949,12 +953,23 @@ workspace=mountWorkspace({
   history:true,
   host:$('appLayout'),title:'충전한눈',map:()=>map,
   list:$('listContent'),input:$('searchInput'),searchForm:$('searchForm'),detail:$('stationDialog'),
-  actionSelector:'.station-name',select:selectStation,close:()=>{if(state.selectedId)closeDetails()},
+  actionSelector:'.station-name',select:selectStation,close:()=>{if(state.selectedId)closeDetails(true)},
   onScrollSelect:selectScrolledStation,
   controls:{share:async()=>{const url=new URL(location.href);const point=map?.getCenter();
     if(point){url.searchParams.set('lat',point.lat);url.searchParams.set('lng',point.lng);url.searchParams.set('z',map.getZoom())}
-    await copyText(url.href,'지도 링크를 복사했습니다.')},locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:()=>map?.toggleMapType?.()},
-  refresh:()=>refresh(),modeChanged:()=>syncAds(),
+    await copyText(url.href,'지도 링크를 복사했습니다.')},plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:api=>{
+      map?.toggleMapType?.();
+      api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
+    }},
+  refresh:()=>refresh(),modeChanged:()=>{
+    syncAds();
+    if (selectionOrigin==='scroll' && state.selectedId) requestAnimationFrame(()=>{
+      if(workspace.ui.root.dataset.mode!=='map'||workspace.ui.root.dataset.sheet!=='focus')return;
+      const station=state.visible.find(row=>row.id===state.selectedId);
+      map?.resize();
+      if(station && hasCoordinates(station))map?.focus(station,{zoom:map.getZoom()});
+    });
+  },
   workspace:next=>changeFilters({favorites:next==='saved'}),
   viewChanged:mode=>{$('listContent').dataset.density=mode==='compact'?'simple':mode},
   menu:[{label:'상세 필터',icon:'filter',run:()=>$('filtersToggle').click()},
