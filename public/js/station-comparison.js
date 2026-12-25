@@ -1,6 +1,6 @@
-import {mapIcon} from '../vendor/hannun-map-0.4.32/icons.mjs';
-import {mountCompareTray} from '../vendor/hannun-map-0.4.32/compare-tray.mjs';
-import {renderComparisonTable} from '../vendor/hannun-map-0.4.32/comparison-workspace.mjs';
+import {mapIcon} from '../vendor/hannun-map/icons.mjs';
+import {mountCompareTray} from '../vendor/hannun-map/compare-tray.mjs';
+import {renderComparisonTable} from '../vendor/hannun-map/comparison-workspace.mjs';
 
 // Save identity only. Resolve prices and status from the current data on every open.
 export function mountStationComparison({list,detail,key,rows,fields,select,toast}){

@@ -1,4 +1,4 @@
-import {mountFilterSummary} from '../vendor/hannun-map-0.4.32/filter-popup.mjs'
+import {mountFilterSummary} from '../vendor/hannun-map/filter-popup.mjs'
 
 export function mountStationFilters({defaults,change,reset}){
   const select={connector:'connectorSelect',operator:'operatorSelect',speed:'speedSelect'}
