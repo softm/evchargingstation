@@ -69,6 +69,9 @@ try {
    assert.equal(await page.locator('.ev-map-pin.is-selected').getAttribute('data-station-id'),selected);
    if(viewport.width<761)assert.equal(await page.locator('#bottomAd').isVisible(),false,'mobile detail owns its space');
    await page.locator('.hn-detail .hn-close').click();
+   // The common dialog's queued close event closes the station panel and restores its ad space.
+   await page.locator('#stationDialog[open]').waitFor({state:'detached'});
+   await page.locator('#bottomAd').waitFor({state:'visible'});
    if(viewport.width<761)await page.waitForFunction(()=>document.querySelector('.service-ui')?.dataset.sheet==='focus');
    // Mobile detail close returns to map-browse and restores the explicit ad choice.
    // Desktop remains in its reading context and stays collapsed.
