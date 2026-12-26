@@ -1,3 +1,4 @@
+import {createResultFit} from '../vendor/hannun-map/explore.mjs';
 import {createComparisonView,toggleCollectionId} from '../vendor/hannun-map/comparison-workspace.mjs';
 import {mountWorkspace} from './workspace.js';
 let workspace;
@@ -47,6 +48,18 @@ const sharedFilters = { query: (params.get('q') || '').slice(0, 200), connector:
 const state = { manifest: null, fees: null, regions: new Map(), activeCodes: [], national: null, detail: null, detailEpoch: 0, filters: { ...DEFAULT_FILTERS, ...sharedFilters }, favorites: readFavorites(), region: params.get('region') || (params.get('q') ? 'all' : 'auto'), bounds: null, selectedId: null, listLimit: 60, loading: false, error: '', partialError: '', visible: [], summaries: new Map(), center: sharedView?.center || { lat: 37.5665, lng: 126.978 }, demo, sharedId: params.get('station'), loadEpoch: 0, navigationRevision: 0 };
 let automaticNational = false;
 let map = null;
+const resultFit = createResultFit($('map'), ({center,zoom}) => {
+  map?.setCenter(center,zoom,{preserveResults:true});
+}, {minZoom:6});
+let fitRevision;
+function requestFilterFit() {
+  resultFit.cancel();
+  fitRevision = state.navigationRevision;
+}
+function cancelFilterFit() {
+  resultFit.cancel();
+  fitRevision = undefined;
+}
 let preserveSelectedView = false;
 let toastTimer;
 let boundsTimer;
@@ -166,6 +179,7 @@ async function searchCurrentMap() {
 }
 
 function mapBoundsChanged(bounds, { source = 'user' } = {}) {
+  if (source === 'user') cancelFilterFit();
   state.bounds = bounds;
   // A nationwide search must survive panning or focusing a distant result.
   // The explicit area-search button can return to the current viewport.
@@ -394,6 +408,11 @@ function render() {
   // Keep the ad node and its iframe connected while result cards change.
   listAds.render({shown,total:state.visible.length,card:stationCard,empty:emptyHTML(),more:state.visible.length > shown.length ? `<button type="button" class="button show-more" data-action="more">충전소 더 보기 (${shown.length.toLocaleString('ko-KR')} / ${state.visible.length.toLocaleString('ko-KR')})</button>` : ''});
   workspace.scroller.scrollTop = previousListScroll;
+  if (map && !state.loading && fitRevision !== undefined) {
+    const fit = !saved && fitRevision === state.navigationRevision && !state.error;
+    fitRevision = undefined;
+    if (fit) resultFit.request(state.visible.filter(s=>hasCoordinates(s)));
+  }
   workspace?.sync(shown,$('stationDialog').open?state.selectedId:null);
   syncAds();
   if (state.selectedId) queueSelectedListReveal(state.selectedId);
@@ -564,6 +583,7 @@ async function refresh() {
 async function resetFilters() {
   clearTimeout(inputTimer);
   if (automaticNational && state.region === 'all') { await changeFilters({...DEFAULT_FILTERS}); return; }
+  requestFilterFit();
   state.filters = { ...DEFAULT_FILTERS };
   state.listLimit = 60;
   render();
@@ -580,6 +600,7 @@ async function changeFilters(patch) {
       state.region = 'auto'; automaticNational = false; appliedBounds = state.bounds; reload = true;
     }
   }
+  if (Object.keys(patch).some(k=>k!=='sort')) requestFilterFit();
   state.filters = { ...state.filters, ...patch };
   if (Object.hasOwn(patch,'query') && String(patch.query).trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
   state.listLimit = 60;
@@ -621,6 +642,7 @@ function favorite(id) {
 }
 
 async function selectStation(id, { preserveView = false, origin = 'list' } = {}) {
+  cancelFilterFit();
   let station = allStations().find(item => item.id === id);
   if (!station) return;
   selectionOrigin = origin;
@@ -893,7 +915,7 @@ function bindEvents() {
     cancelMapSearch();
     appliedBounds = null;
     if (state.region === 'auto') appliedBounds = state.bounds = map?.getBounds() || state.bounds;
-    showRegionOnMap();
+    requestFilterFit();
     await loadRegions();
   });
   $('listContent').addEventListener('click', event => {
@@ -939,6 +961,7 @@ function bindEvents() {
   $('mapTab').addEventListener('click', () => setMobileView('map'));
   $('listTab').addEventListener('click', () => setMobileView('list'));
   $('locateButton').addEventListener('click', async () => {
+    cancelFilterFit();
     const revision = ++state.navigationRevision;
     cancelMapSearch();
     $('locateButton').disabled = true;
