@@ -329,7 +329,7 @@ const comparison=mountStationComparison({
     ['이용 제한',s=>s.restricted==null?null:s.restricted?'있음':'없음']]
 });
 
-function stationCard(station) {
+function stationCard(station, asSummary=false) {
   const summary = state.summaries.get(station.id);
   const region = stationRegion(station);
   const checks = (station.chargers || []).map(charger => chargerState(charger, region, Date.now(), threshold()));
@@ -341,9 +341,17 @@ function stationCard(station) {
   const availability = summary.available > 0 ? `<b>${summary.available}</b>기 충전 대기 <small>/ ${summary.matching}기${summary.matching !== summary.total ? ' 조건 일치' : ''}</small>` : summary.unknown ? '현재 상태 확인 필요' : '충전 대기 없음';
   const distance = Number.isFinite(dist) ? dist < 1 ? `${Math.round(dist * 1000)} m` : `${dist.toFixed(1)} km` : '위치 미확인';
   const checked = `${demo ? '가상 예시 · ' : ''}${relativeTime(mostRecent)}${summary.stale && confirmed.length ? ' · 확인 지연' : ''}`;
+  if(asSummary===true)return {
+    name:station.name,address:station.address,
+    metrics:[['충전 대기',summary.available>0?summary.available+'기':summary.unknown?'확인 필요':'없음'],
+      [summary.matching===summary.total?'충전기':'조건 일치 / 전체',summary.matching===summary.total?summary.total+'기':summary.matching+' / '+summary.total+'기'],
+      ['최대 출력',summary.maxPower?summary.maxPower+' kW':null],['거리',distance]],
+    tags:[station.restricted===true&&'이용 제한',summary.hasBusOnly&&'버스 전용 포함',checked,connectors,
+      isOpen24(station)&&'24시간',station.parkingFree===true&&'주차 무료 등록',station.operatorName]
+  };
   return `<article class="station-card${state.selectedId === station.id ? ' selected' : ''}" data-station-id="${esc(station.id)}" data-tone="${summary.tone}" aria-current="${state.selectedId === station.id}">
     <div class="station-main">
-      <button type="button" class="station-name" title="${esc(station.name)}" data-action="select" data-id="${esc(station.id)}">${esc(station.name)}</button>
+      <button type="button" class="station-name" title="${esc(station.name)}" data-action="select" data-id="${esc(station.id)}"><span>${esc(station.name)}</span></button>
       <p class="station-address" title="${esc(station.address || '')}">${esc(station.address || '주소 미확인')}</p>
       <div class="card-status-row"><span class="availability ${summary.tone}">${availability}</span><span class="card-update" title="${summary.stale && confirmed.length ? '일부 충전기 확인 지연 · 상세에서 충전기별 확인 시각을 확인하세요.' : '최근 수집 확인 시각'}">${esc(checked)}</span><span class="card-distance">${esc(distance)}</span></div>
       <div class="card-specs"><span>총 ${summary.total}기</span>${summary.maxPower ? `<span>최대 ${esc(summary.maxPower)} kW</span>` : ''}<span class="card-connectors" title="${esc(connectorNames.join(' · '))}">${esc(connectors || '커넥터 미확인')}</span></div>
@@ -962,6 +970,7 @@ let savedKind='favorites';
 const stationRecord=s=>({id:String(s.id),name:s.name,address:s.address||'',point:{lat:s.lat,lng:s.lng},
   operator:s.operatorName,units:s.chargers?.length?s.chargers.length+'기':null,summary:[s.operatorName,s.chargers?.length?s.chargers.length+'기':''].filter(Boolean).join(' · ')});
 const care={
+  savedOpener:'.station-name',savedCard:s=>stationCard(s,true),
   layout:true,collectionMenu:true,quick:true,cardParts:{title:'.station-name',subtitle:'.station-address',facts:'.card-specs',secondary:'.card-tags,.card-specs'},
   record:stationRecord,count:()=>state.visible.length,
   metrics:rows=>[['대기 확인',rows.filter(r=>state.summaries.get(r.id)?.available>0).length+'곳'],['운영사',new Set(rows.map(r=>r.operatorName).filter(Boolean)).size+'곳']],

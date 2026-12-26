@@ -1,6 +1,6 @@
 {
-  "version": "0.4.43",
-  "commit": "04b74206946e5e65ef77bd14464878a6cfde16e7",
+  "version": "0.4.44",
+  "commit": "b2977d224d7889cec0874ae173ea9635570de7cf",
   "adapterCommit": "56bb9548f167fdb4af7efb72837d875e696f8f4d",
   "files": {
     "condition-indicator.mjs": "3ab6eef866559979dced48dfed4575959f274c1d92014650eaa3709898cecde9",
@@ -14,19 +14,19 @@
     "report.mjs": "9152b845f37efe715b70cb281121a1e5356674a3644946beaf1f83be8c4b2aff",
     "detail-tools.mjs": "5bdcf3e78e6350f5582967ed55e85b950759456a8ba810d5838f3bdf7b40d4ec",
     "saved-order.mjs": "b741021eff042050f4f04a499a85b090ae60a34990d718fe3a495db17e0617f2",
-    "comparison-workspace.mjs": "ff2a2bc4871fe9fa9ad0084003007976f2b0f7f3558551596ee68ff929b7898e",
+    "comparison-workspace.mjs": "6acc5e6edfca28c223280d498ab160523e2af403dad928f5652aa3f41ae615db",
     "compare-tray.mjs": "92e9e428f1fa5be4ba30c82a1f5dcc77774b919c0cb45fc7b6b5a5b068456fa5",
-    "ui.mjs": "17a1640c4c540d565b904ee2291fea555ebcc69694457cb6518d554bae375cd0",
+    "ui.mjs": "7c238e89856e590f70f65cb2b2cb796327ce808f72423bd2351e64d0487d74da",
     "controller.mjs": "cc8073fb15337458ef8214d761909dde3d3f1254835ceb121bfa6c275423ac15",
     "session.mjs": "f6dd3771dc5d90705a5f73ca1ba12e98bd26694dc53bf597de5f4738cd613ef4",
     "sheet.mjs": "3313dbf0a12f84b32a0c7f06213022da3899f62eda2f10207ef768e8fea89ff2",
     "scroll.mjs": "30a44d5cd28633ac77420d848bb325b8dfa7c5db484e085cba2a06c0011d004b",
     "interaction.mjs": "4d3f6ebbd5a206fa03a5f06155ca2154aee12798dc93819fbc859f9ba1e1481e",
-    "ui.css": "6d55fa86530d1007384cf795fc33f9101e5160309882b8cdb07f29e08d5d0b52",
+    "ui.css": "e17b0ef6d4b1a87809387bef63d92088a4bc2c1c73bbb9326c7515aaafa21db9",
     "service-workspace.mjs": "1a5504c1a679f8b6747c9dbedce427bd568cf475993c295bd53e03d4d8dc8c8c",
     "pretendard-variable.woff2": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
     "pretendard-license.txt": "d31ddd9f2bed32fd7e302a205cf2380ba0de6529152d239ef99cfb6f261bfc04",
-    "care-tools.mjs": "462ac7c5061171f3c4ab3abbe5d7b1dd40d45895080a320067c4fa3ff32476b0",
+    "care-tools.mjs": "8429be6968f63cd12590ff764cd40d3a5b904e5e89539ae297af2f37d2b89a4c",
     "visit-route.mjs": "d49b4945c6361c1c0f850ef9bdfd23d4e4d5514b46e8bbc9d4b9d14974b047c0",
     "navigation.mjs": "e33dc126aa57664cc4a8e31160a619e495eb39bee3cadcf498a9b061a42bd943"
   }
