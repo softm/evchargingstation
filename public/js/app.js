@@ -351,7 +351,7 @@ function stationCard(station, asSummary=false) {
   };
   return `<article class="station-card${state.selectedId === station.id ? ' selected' : ''}" data-station-id="${esc(station.id)}" data-tone="${summary.tone}" aria-current="${state.selectedId === station.id}">
     <div class="station-main">
-      <button type="button" class="station-name" title="${esc(station.name)}" data-action="select" data-id="${esc(station.id)}"><span>${esc(station.name)}</span></button>
+      <button type="button" class="station-name" title="${esc(station.name)}" data-action="select" data-id="${esc(station.id)}"><span class="hn-native-title">${esc(station.name)}</span></button>
       <p class="station-address" title="${esc(station.address || '')}">${esc(station.address || '주소 미확인')}</p>
       <div class="card-status-row"><span class="availability ${summary.tone}">${availability}</span><span class="card-update" title="${summary.stale && confirmed.length ? '일부 충전기 확인 지연 · 상세에서 충전기별 확인 시각을 확인하세요.' : '최근 수집 확인 시각'}">${esc(checked)}</span><span class="card-distance">${esc(distance)}</span></div>
       <div class="card-specs"><span>총 ${summary.total}기</span>${summary.maxPower ? `<span>최대 ${esc(summary.maxPower)} kW</span>` : ''}<span class="card-connectors" title="${esc(connectorNames.join(' · '))}">${esc(connectors || '커넥터 미확인')}</span></div>
