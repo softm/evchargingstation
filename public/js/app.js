@@ -1,3 +1,6 @@
+import {openLinkActions} from '../vendor/hannun-map/link-actions.mjs';
+import {connectLists} from './public-lists.mjs';
+let publicLists;
 import {createComparisonView,toggleCollectionId} from '../vendor/hannun-map/comparison-workspace.mjs';
 import {mountWorkspace} from './workspace.js';
 let workspace;
@@ -394,6 +397,7 @@ function render() {
   // Keep the ad node and its iframe connected while result cards change.
   listAds.render({shown,total:state.visible.length,card:stationCard,empty:emptyHTML(),more:state.visible.length > shown.length ? `<button type="button" class="button show-more" data-action="more">충전소 더 보기 (${shown.length.toLocaleString('ko-KR')} / ${state.visible.length.toLocaleString('ko-KR')})</button>` : ''});
   workspace.scroller.scrollTop = previousListScroll;
+  publicLists?.update(shown);
   workspace?.sync(shown,$('stationDialog').open?state.selectedId:null);
   syncAds();
   if (state.selectedId) queueSelectedListReveal(state.selectedId);
@@ -821,8 +825,7 @@ function stationUrl(station) {
 async function shareStation(station){
   const url=stationUrl(station);
   const data = { title: `${demo ? '[가상 예시] ' : ''}${station.name} · 충전한눈`, text: `${demo ? '화면 체험용 가상 충전소' : station.address}`, url: url.href };
-  if (navigator.share) { try { await navigator.share(data); return; } catch (error) { if (error.name === 'AbortError') return; } }
-  await copyText(url.href, '충전소 공유 링크를 복사했습니다.');
+  openLinkActions(document,data);
 }
 
 function setMobileView(view) { workspace?.ui.setMode(view); }
@@ -1010,7 +1013,7 @@ workspace=mountWorkspace({
   onScrollSelect:selectScrolledStation,
   controls:{
     fit:()=>{map?.setCenter({lat:36.2,lng:127.8},7);$('regionSelect').value='all';$('regionSelect').dispatchEvent(new Event('change'))},
-    share:()=>copyText(stationUrl(null).href,'지도 링크를 복사했습니다.'),
+    share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href}),
     plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:api=>{
       map?.toggleMapType?.();
       api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
@@ -1034,6 +1037,7 @@ workspace=mountWorkspace({
   footer:document.querySelector('.sidebar-footer'),
   compare:()=>document.querySelector('.station-views [data-open]').click()
 });
+publicLists=connectLists({root:workspace.ui.root,site:'evchargingstation',title:'충전한눈',compared:care.compared,details:selectStation,regionAll:true,demo});
 comparison.mountOverlay(workspace.ui.root);
 bindEvents();
 setMode();
@@ -1043,6 +1047,7 @@ if (window.matchMedia?.('(max-width:760px)').matches) setMobileView('map');
 await initialGeolocation();
 await initializeMap();
 await refresh();
+publicLists.receive(allStations());
 if (state.filters.query.trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
 function startPolling() {
   clearInterval(refreshTimer);
