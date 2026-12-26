@@ -29,7 +29,8 @@
     "care-tools.mjs": "eca2bcd38b7ab09e5db1fbe8e802a6ca3ed36ef23049a9ac84dc019b22a95049",
     "visit-route.mjs": "d49b4945c6361c1c0f850ef9bdfd23d4e4d5514b46e8bbc9d4b9d14974b047c0",
     "navigation.mjs": "e33dc126aa57664cc4a8e31160a619e495eb39bee3cadcf498a9b061a42bd943",
-    "explore.mjs": "7ff104306c2978d7e82677db29ecac7341e6b64e7d7ad335e811b703eafab4d5",
-    "link-actions.mjs": "04d166bc1adc1f8f1d554c39154720bb8afebf405f03bab1475c5e07f07b53cc"
+    "collection-share.mjs": "279fcd4736ace5401f8641bc4e0a47c7d87b13ee68cdc37cb6bb4e22166b24ec",
+    "link-actions.mjs": "04d166bc1adc1f8f1d554c39154720bb8afebf405f03bab1475c5e07f07b53cc",
+    "explore.mjs": "7ff104306c2978d7e82677db29ecac7341e6b64e7d7ad335e811b703eafab4d5"
   }
 }
