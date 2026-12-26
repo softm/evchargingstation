@@ -127,3 +127,15 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
 .service-ui .hn-list .hn-service-card .card-status .distance{margin-left:auto}
 .service-ui .hn-list .hn-service-card .card-status .status-tag{max-width:100%;white-space:normal}
 .service-ui .hn-content [data-station-compare]{display:none!important}
+
+.service-ui[data-view=compact] .hn-list .station-card:not([data-hn-order-id]){padding:9px 12px;min-height:0;height:auto}
+.service-ui[data-view=compact] .station-card :is(.station-address,.address,.card-facts,.card-status,.station-tags,.station-meta,.station-badges){display:none!important}
+.service-ui[data-view=compact] .station-card .card-bottom{margin-top:2px}
+.service-ui[data-mode=list] .hn-list :is(#listContent,#list){display:contents!important}
+.service-ui[data-mode=list] .hn-list .station-card{width:auto!important;min-width:0;overflow-wrap:anywhere}
+@media(max-width:1000px){
+ .service-ui[data-mode=list] .hn-panel .hn-sidebar-controls{max-height:24dvh}
+ .service-ui[data-mode=list] .service-controls :is(.results-heading,.list-meta){padding:3px 8px}
+ .service-ui[data-mode=list] .service-controls :is(.map-legend,.power-legend,.status-legend){display:none}
+ .service-ui[data-workspace=saved] .hn-panel .hn-care-actions{order:20}
+}

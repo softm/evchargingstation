@@ -1,0 +1,28 @@
+name: Care workspace browser checks
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix services/status-api --ignore-scripts
+      - run: npm test && npm run check
+
+      - run: npm run build
+      - run: |
+          python -m pip install playwright
+          CHROMIUM_BIN="$(command -v google-chrome)" python tests/compare_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-review
+          path: review-*.png
+          retention-days: 5
