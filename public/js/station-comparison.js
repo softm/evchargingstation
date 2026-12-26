@@ -1,6 +1,6 @@
 import {mapIcon} from '../vendor/hannun-map/icons.mjs';
 import {mountCompareTray} from '../vendor/hannun-map/compare-tray.mjs';
-import {renderComparisonTable} from '../vendor/hannun-map/comparison-workspace.mjs';
+import {renderComparisonTable,toggleCollectionId} from '../vendor/hannun-map/comparison-workspace.mjs';
 
 // Save identity only. Resolve prices and status from the current data on every open.
 export function mountStationComparison({list,detail,key,rows,fields,select,toast}){
@@ -79,11 +79,9 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
     const b=event.target.closest('[data-station-compare]');
     if(!b)return;
     const id=b.dataset.stationCompare;
-    if(items.some(x=>x.id===id))items=items.filter(x=>x.id!==id);
-    else{
-      if(items.length>=4){toast('충전소는 최대 4곳까지 비교할 수 있습니다.');return}
-      items.push({id,name:b.dataset.stationName});
-    }
+    const ids=new Set(items.map(x=>x.id));
+    if(!toggleCollectionId(ids,id,4)){toast('충전소는 최대 4곳까지 비교할 수 있습니다.');return}
+    items=ids.has(id)?[...items,{id,name:b.dataset.stationName}]:items.filter(x=>x.id!==id);
     update();
   });
   function compared(){
