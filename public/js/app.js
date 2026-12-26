@@ -961,6 +961,7 @@ let savedKind='favorites';
 const stationRecord=s=>({id:String(s.id),name:s.name,address:s.address||'',point:{lat:s.lat,lng:s.lng},
   operator:s.operatorName,units:s.chargers?.length?s.chargers.length+'기':null,summary:[s.operatorName,s.chargers?.length?s.chargers.length+'기':''].filter(Boolean).join(' · ')});
 const care={
+  layout:true,quick:true,cardParts:{title:'.station-name',subtitle:'.station-address',facts:'.card-specs',secondary:'.card-tags,.card-specs'},
   record:stationRecord,count:()=>state.visible.length,
   metrics:rows=>[['대기 확인',rows.filter(r=>state.summaries.get(r.id)?.available>0).length+'곳'],['운영사',new Set(rows.map(r=>r.operatorName).filter(Boolean)).size+'곳']],
   compared:()=>comparison.compared().map(stationRecord),

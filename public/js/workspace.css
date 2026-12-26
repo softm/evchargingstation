@@ -139,3 +139,14 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
  .service-ui[data-mode=list] .service-controls :is(.map-legend,.power-legend,.status-legend){display:none}
  .service-ui[data-workspace=saved] .hn-panel .hn-care-actions{order:20}
 }
+
+/* Mobile shortcuts use the same controls as the desktop search rail. */
+.service-ui[data-care-layout] .hn-list .station-card .hn-care-title{font-size:16px;line-height:1.4;color:#143c39;overflow-wrap:anywhere}
+.service-ui[data-care-layout][data-view=cards] .station-card .hn-care-facts{padding:8px 10px;line-height:1.5;font-size:13px}
+.service-ui[data-care-layout] .hn-list .station-card .hn-care-subtitle{line-height:1.45;font-size:13px;margin-block:4px 6px}
+.service-ui[data-care-layout] .hn-list .station-card{min-height:max-content!important;flex:none}
+@media(max-width:1000px){
+ .service-ui[data-care-layout][data-mode=list][data-workspace=search] .hn-panel>.hn-sidebar-controls{display:flex!important;flex-direction:column;gap:0;min-width:0}
+ .service-ui[data-care-layout][data-mode=list] .hn-sidebar-controls>.service-controls{display:none!important}
+ .service-ui[data-care-layout] .hn-panel .hn-care-summary{margin:2px 8px 5px}
+}
