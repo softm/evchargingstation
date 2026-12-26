@@ -962,7 +962,7 @@ let savedKind='favorites';
 const stationRecord=s=>({id:String(s.id),name:s.name,address:s.address||'',point:{lat:s.lat,lng:s.lng},
   operator:s.operatorName,units:s.chargers?.length?s.chargers.length+'기':null,summary:[s.operatorName,s.chargers?.length?s.chargers.length+'기':''].filter(Boolean).join(' · ')});
 const care={
-  layout:true,quick:true,cardParts:{title:'.station-name',subtitle:'.station-address',facts:'.card-specs',secondary:'.card-tags,.card-specs'},
+  layout:true,collectionMenu:true,quick:true,cardParts:{title:'.station-name',subtitle:'.station-address',facts:'.card-specs',secondary:'.card-tags,.card-specs'},
   record:stationRecord,count:()=>state.visible.length,
   metrics:rows=>[['대기 확인',rows.filter(r=>state.summaries.get(r.id)?.available>0).length+'곳'],['운영사',new Set(rows.map(r=>r.operatorName).filter(Boolean)).size+'곳']],
   compared:()=>comparison.compared().map(stationRecord),
@@ -1004,7 +1004,7 @@ workspace=mountWorkspace({
       if(station && hasCoordinates(station))map?.focus(station,{zoom:map.getZoom()});
     });
   },
-  workspace:next=>{if(next==='saved')savedKind=comparison.ids.length?'compared':'favorites';render()},
+  workspace:()=>{render()},
   viewChanged:mode=>{$('listContent').dataset.density=mode==='compact'?'simple':mode},
   menu:[{label:'상세 필터',icon:'filter',run:()=>$('filtersToggle').click()},
     {label:'다시 불러오기',icon:'refresh',run:()=>refresh()},
@@ -1012,7 +1012,6 @@ workspace=mountWorkspace({
     {label:'개인정보 처리방침',icon:'list',run:()=>location.assign('./privacy.html')}],
   filters:controlsBox,canvas:document.querySelector('.map-section'),rowSelector:'.station-card',
   footer:document.querySelector('.sidebar-footer'),
-  saved:{label:'관심 충전소',icon:'saved',run:a=>{a.setWorkspace(a.root.dataset.workspace==='saved'?'search':'saved');}},
   compare:()=>document.querySelector('.station-views [data-open]').click()
 });
 comparison.mountOverlay(workspace.ui.root);
