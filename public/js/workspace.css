@@ -150,3 +150,27 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
  .service-ui[data-care-layout][data-mode=list] .hn-sidebar-controls>.service-controls{display:none!important}
  .service-ui[data-care-layout] .hn-panel .hn-care-summary{margin:2px 8px 5px}
 }
+
+/* EV search rail. Keep mobile shortcuts and the saved workspace independent. */
+.ev-legends>summary{cursor:pointer;font-size:13px;font-weight:600;padding:8px;color:#315650}
+@media(min-width:1001px){
+ .service-ui[data-workspace=search] .hn-panel>.hn-sidebar-controls{gap:8px;grid-template-columns:minmax(0,1fr)}
+ .hn-sidebar-controls .service-controls{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 4px}
+ .hn-sidebar-controls .service-controls>*{grid-column:1/-1;min-width:0}
+ .hn-sidebar-controls .service-controls .search-panel{padding:0;border:0}
+ .hn-sidebar-controls .search-panel .select-row{margin:0;gap:6px}
+ .hn-sidebar-controls .search-panel .filter-chips{display:grid;grid-template-columns:1fr 1.26fr .8fr;gap:6px;padding-top:6px}
+ .hn-sidebar-controls .filter-chips .chip{justify-content:center;margin:0;gap:4px;padding:5px 2px;font-size:13px;min-height:38px}
+ .hn-sidebar-controls .service-controls .results-heading{display:flex!important;justify-content:space-between;align-items:center;min-height:46px;padding:6px 0 0;border-top:1px solid #e4ece9}
+ .hn-sidebar-controls .results-title{min-width:0}
+ .hn-sidebar-controls .results-heading h2{font-size:15px}
+ .hn-sidebar-controls .results-heading p{margin:0;font-size:12px}
+ .hn-sidebar-controls .result-tools .sort-wrap select{width:116px;max-width:100%;font-size:12px}
+ .hn-sidebar-controls .service-controls .result-notice{margin:0}
+ .hn-sidebar-controls .service-controls .map-topbar{grid-column:1;padding:0;position:static!important}
+ .hn-sidebar-controls .map-summary{border:0;box-shadow:none;padding:5px 0;gap:5px;font-size:13px;color:#24594e}
+ .hn-sidebar-controls .map-summary .ev-summary-count{display:none}
+ .hn-sidebar-controls .service-controls .ev-legends:not([open]){grid-column:2}
+ .hn-sidebar-controls .ev-legends>summary{padding:7px 5px}
+ .hn-sidebar-controls .ev-legends :is(.power-legend,.map-legend){white-space:normal;gap:6px 10px;line-height:1.5}
+}
