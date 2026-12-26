@@ -47,7 +47,7 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
   let tray;
   function mountOverlay(root){
     root.querySelector('.hn-tools').after(tools);
-    tray=mountCompareTray(root,{limit:4,onOpen:show,onClear:()=>{
+    tray=mountCompareTray(root,{care:true,limit:4,onOpen:show,onClear:()=>{
       if(window.confirm('담은 충전소를 모두 비울까요?')){items=[];update()}
     }});
     refresh();
@@ -71,7 +71,10 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
     }
     if(dialog.open)table();
   }
-  function update(){save(':compare',items);refresh()}
+  function update(){
+    save(':compare',items);refresh();
+    if(list.closest('[data-workspace=saved]'))list.dispatchEvent(new Event('comparisonchange'));
+  }
   document.addEventListener('click',event=>{
     const b=event.target.closest('[data-station-compare]');
     if(!b)return;
@@ -83,7 +86,12 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
     }
     update();
   });
-  return {mountOverlay,refresh,button(row,escape){
+  function compared(){
+    const wanted=new Set(items.map(i=>i.id));
+    const found=new Map(rows().filter(r=>wanted.has(String(r.id))).map(r=>[String(r.id),r]));
+    return items.map(i=>found.get(i.id)||i);
+  }
+  return {mountOverlay,refresh,compared,get ids(){return items.map(i=>i.id)},button(row,escape){
     const i=items.findIndex(x=>x.id===String(row.id));
     return '<button type="button" data-station-compare="'+escape(row.id)+'" data-station-name="'+escape(row.name)+'" aria-pressed="'+(i>=0)+'">'+(i<0?'＋ 담기':(i+1)+' · 빼기')+'</button>';
   }};

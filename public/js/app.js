@@ -362,7 +362,10 @@ function render() {
     : stations;
   fillOperators(scopedStations);
   const now = Date.now();
-  state.visible = filterStations(scopedStations, state.regions, state.filters, state.favorites, now, threshold());
+  if(workspace?.ui.root.dataset.workspace==='saved'){
+    const ids=savedKind==='compared'?new Set(comparison.ids):state.favorites;
+    state.visible=stations.filter(s=>ids.has(String(s.id)));
+  }else state.visible = filterStations(scopedStations, state.regions, state.filters, state.favorites, now, threshold());
   state.summaries = new Map(state.visible.map(station => [station.id, summarizeStation(station, stationRegion(station), state.filters, now, threshold())]));
   const distances = new Map(state.visible.map(station => [station.id,distanceKm(state.center,station)]));
   state.visible.sort((a,b) => compareStations(a,b,state.filters.sort,state.summaries,state.center,distances));
@@ -954,7 +957,20 @@ controlsBox.className='service-controls';
 document.querySelector('.sidebar').append(controlsBox);
 for(const node of document.querySelectorAll('.search-panel,.search-controls,.results-heading,#resultNotice,.list-meta,.map-topbar,.map-top,.map-search,.power-legend,.map-legend'))controlsBox.append(node);
 controlsBox.querySelector('form').classList.add('search-form-hidden');
+let savedKind='favorites';
+const stationRecord=s=>({id:String(s.id),name:s.name,address:s.address||'',point:{lat:s.lat,lng:s.lng},
+  operator:s.operatorName,units:s.chargers?.length?s.chargers.length+'기':null,summary:[s.operatorName,s.chargers?.length?s.chargers.length+'기':''].filter(Boolean).join(' · ')});
+const care={
+  record:stationRecord,count:()=>state.visible.length,
+  metrics:rows=>[['대기 확인',rows.filter(r=>state.summaries.get(r.id)?.available>0).length+'곳'],['운영사',new Set(rows.map(r=>r.operatorName).filter(Boolean)).size+'곳']],
+  compared:()=>comparison.compared().map(stationRecord),
+  favoriteCount:()=>state.favorites.size,savedKind:()=>savedKind,
+  switchSaved:kind=>{savedKind=kind;render()},
+  fields:[{label:'운영사',value:r=>r.operator},{label:'충전기',value:r=>r.units}]
+};
+$('listContent').addEventListener('comparisonchange',()=>render());
 workspace=mountWorkspace({
+  care,
   extraMenu:[{label:'수집 원문',icon:'external',run:()=>document.querySelector('.header-source')?.click()}],
   findLabel:'충전소찾기',compareSelector:'[data-station-compare]',favoriteSelector:'.card-save,[data-favorite]',
   shortcuts:[['지역','locate','#regionSelect'],['커넥터','filter','#connectorSelect'],['정렬','list','#sortSelect']],
@@ -986,7 +1002,7 @@ workspace=mountWorkspace({
       if(station && hasCoordinates(station))map?.focus(station,{zoom:map.getZoom()});
     });
   },
-  workspace:next=>changeFilters({favorites:next==='saved'}),
+  workspace:next=>{if(next==='saved')savedKind=comparison.ids.length?'compared':'favorites';render()},
   viewChanged:mode=>{$('listContent').dataset.density=mode==='compact'?'simple':mode},
   menu:[{label:'상세 필터',icon:'filter',run:()=>$('filtersToggle').click()},
     {label:'다시 불러오기',icon:'refresh',run:()=>refresh()},
