@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --prefix services/status-api --ignore-scripts
       - run: npm test && npm run check
 
       - run: npm run build
