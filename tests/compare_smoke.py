@@ -25,6 +25,20 @@ with sync_playwright() as playwright:
         expect(page.locator('.service-ui .hn-row').first).to_be_attached()
         expect(page.locator('.hn-hud [data-action=fit]')).to_be_visible()
         expect(page.locator('.hn-mobile-filter')).to_have_count(3)
+        if width > 1000:
+            heading = page.locator('.results-heading')
+            expect(heading).to_be_visible()
+            assert heading.evaluate('''node => {
+                const title = node.querySelector('h2').getBoundingClientRect()
+                const tools = node.querySelector('.result-tools').getBoundingClientRect()
+                return title.right <= tools.left && title.bottom > tools.top && title.top < tools.bottom
+            }''')
+            legend = page.locator('.ev-legends summary')
+            expect(page.locator('.ev-legends .power-legend')).to_be_hidden()
+            legend.click()
+            expect(page.locator('.ev-legends .power-legend')).to_be_visible()
+            expect(page.locator('.ev-legends .map-legend')).to_be_visible()
+            legend.click()
         if width == 390:
             page.locator('.hn-toggle').click()
             page.locator('.hn-menu button').filter(has_text='검색 조건').click()
