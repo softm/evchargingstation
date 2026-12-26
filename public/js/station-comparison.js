@@ -19,9 +19,10 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
   dialog.innerHTML='<header><strong>담은 충전소 비교</strong><button type="button">닫기</button></header><div></div>';
   document.body.append(dialog);
   dialog.querySelector('button').onclick=()=>dialog.close();
+  const tableRows=new Map();
   function table(){
     const wanted=new Set(items.map(x=>x.id));
-    const index=new Map();
+    const index=tableRows;
     for(const row of rows())if(wanted.has(String(row.id)))index.set(String(row.id),row);
     renderComparisonTable(dialog.querySelector('div'),{
       items,showDifferences:true,empty:'목록이나 상세 화면에서 충전소를 담아 주세요.',
@@ -31,10 +32,16 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
         if(!row){window.alert('검색 지역을 변경한 뒤 다시 선택해 주세요.');return}
         dialog.close();select(row.id);
       },
+      onRestore:(id,item)=>{
+        if(items.some(x=>x.id===id))return;
+        if(items.length>=4){toast('충전소는 최대 4곳까지 비교할 수 있습니다.');return}
+        items=[...items,item];update();
+      },
       onRemove:id=>{items=items.filter(x=>x.id!==id);update()}
     });
   }
-  function show(){table();dialog.showModal()}
+  function show(){tableRows.clear();table();dialog.showModal()}
+  dialog.addEventListener('close',()=>{if(!dialog.open)tableRows.clear()});
   open.onclick=show;
   const dock=document.querySelector('.map-focus-dock,#mobile-focus-dock');
   const quick=document.createElement('button');

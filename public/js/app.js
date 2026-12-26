@@ -1,4 +1,4 @@
-import {toggleCollectionId} from '../vendor/hannun-map/comparison-workspace.mjs';
+import {createComparisonView,toggleCollectionId} from '../vendor/hannun-map/comparison-workspace.mjs';
 import {mountWorkspace} from './workspace.js';
 let workspace;
 import {mountStationComparison} from './station-comparison.js';
@@ -371,8 +371,10 @@ function render() {
     : stations;
   fillOperators(scopedStations);
   const now = Date.now();
-  if(workspace?.ui.root.dataset.workspace==='saved'){
-    const ids=savedKind==='compared'?new Set(comparison.ids):state.favorites;
+  const saved=workspace?.ui.root.dataset.workspace==='saved';
+  const shownIds=cardView.update(comparison.ids,saved&&savedKind==='compared');
+  if(saved){
+    const ids=savedKind==='compared'?new Set(shownIds):state.favorites;
     state.visible=stations.filter(s=>ids.has(String(s.id)));
   }else state.visible = filterStations(scopedStations, state.regions, state.filters, state.favorites, now, threshold());
   state.summaries = new Map(state.visible.map(station => [station.id, summarizeStation(station, stationRegion(station), state.filters, now, threshold())]));
@@ -966,6 +968,7 @@ controlsBox.className='service-controls';
 document.querySelector('.sidebar').append(controlsBox);
 for(const node of document.querySelectorAll('.search-panel,.search-controls,.results-heading,#resultNotice,.list-meta,.map-topbar,.map-top,.map-search,.power-legend,.map-legend'))controlsBox.append(node);
 controlsBox.querySelector('form').classList.add('search-form-hidden');
+const cardView=createComparisonView();
 let savedKind='favorites';
 const stationRecord=s=>({id:String(s.id),name:s.name,address:s.address||'',point:{lat:s.lat,lng:s.lng},
   operator:s.operatorName,units:s.chargers?.length?s.chargers.length+'기':null,summary:[s.operatorName,s.chargers?.length?s.chargers.length+'기':''].filter(Boolean).join(' · ')});
