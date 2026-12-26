@@ -1,3 +1,4 @@
+import {toggleCollectionId} from '../vendor/hannun-map/comparison-workspace.mjs';
 import {mountWorkspace} from './workspace.js';
 let workspace;
 import {mountStationComparison} from './station-comparison.js';
@@ -349,7 +350,7 @@ function stationCard(station) {
       <div class="card-tags">${station.restricted === true ? '<span class="warning-tag">이용 제한</span>' : ''}${summary.hasBusOnly ? '<span class="warning-tag">버스 전용 포함</span>' : ''}${isOpen24(station) ? '<span>24시간</span>' : ''}${station.parkingFree === true ? '<span>주차 무료 등록</span>' : ''}${station.operatorName ? `<span class="card-operator" title="${esc(station.operatorName)}">${esc(station.operatorName)}</span>` : ''}</div>
       ${comparison.button(station,esc)}
     </div>
-    <button type="button" class="card-save" data-action="favorite" data-id="${esc(station.id)}" aria-label="${esc(station.name)} ${state.favorites.has(station.id) ? '저장 해제' : '저장'}" aria-pressed="${state.favorites.has(station.id)}">${icon('bookmark')}</button>
+    <button type="button" class="card-save" data-action="favorite" data-id="${esc(station.id)}" aria-label="${esc(station.name)} ${state.favorites.has(station.id) ? '즐겨찾기 해제' : '즐겨찾기 추가'}" aria-pressed="${state.favorites.has(station.id)}"></button>
   </article>`;
 }
 
@@ -600,7 +601,7 @@ function updateCost() {
 }
 
 function favorite(id) {
-  if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+  toggleCollectionId(state.favorites,id);
   writeFavorites();
   render();
   const station = currentStation();
@@ -730,7 +731,7 @@ function renderDetails(station) {
     <div class="detail-top"><p class="detail-eyebrow">${demo ? '화면 체험 · 가상 충전소' : esc(station.operatorName || '운영사 미확인')}</p>
       <p class="detail-address">${esc(station.address || '주소 미확인')}${station.address ? `<button class="icon-button" type="button" data-action="copy-address" aria-label="주소 복사">${icon('copy')}</button>` : ''}${station.detailAddress ? `<br>${esc(station.detailAddress)}` : ''}</p>
       <div class="detail-actions">${nav ? `<a class="button primary" href="${esc(naver)}" target="_blank" rel="noopener noreferrer">${icon('nav')}네이버 지도</a><a class="button" href="${esc(kakao)}" target="_blank" rel="noopener noreferrer">카카오 길찾기</a>` : `<button class="button" type="button" data-action="${demo ? 'demo-navigation' : 'missing-location'}">${icon('nav')}${demo ? '예시 위치' : '위치 미확인'}</button>`}
-        <button class="button icon-only" type="button" data-action="detail-favorite" aria-label="${state.favorites.has(station.id) ? '저장 해제' : '충전소 저장'}" aria-pressed="${state.favorites.has(station.id)}">${icon('bookmark')}</button>
+        <button class="button icon-only" type="button" data-action="detail-favorite" aria-label="${state.favorites.has(station.id) ? '저장 해제' : '충전소 저장'}" aria-pressed="${state.favorites.has(station.id)}"></button>
         <button class="button icon-only" type="button" data-action="share" aria-label="충전소 공유">${icon('share')}</button></div></div>
     ${comparison.button(station,esc)}
     ${demo ? '<div class="detail-demo"><strong>화면 체험용 가상 정보입니다.</strong><br>실제 충전소나 이용 가능한 충전 상태를 나타내지 않습니다.</div>' : ''}

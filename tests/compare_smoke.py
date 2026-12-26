@@ -57,6 +57,24 @@ with sync_playwright() as playwright:
         expect(rail.get_by_role('button',name='담기',exact=True)).to_be_visible()
         page.locator('.hn-close').click()
         expect(page.locator('.hn-detail')).not_to_be_visible()
+        # Overlap is valid. Neither removal may change the other membership.
+        heart=page.locator('.station-card [data-service-action=favorite]').first
+        tray=page.locator('.hn-care-tray')
+        heart.click()
+        expect(heart).to_have_attribute('aria-pressed','true')
+        expect(add.first).to_have_attribute('aria-pressed','false')
+        add.first.click()
+        expect(tray).to_be_visible()
+        tray.locator('.hn-compare-close').click()
+        heart.click()
+        expect(heart).to_have_attribute('aria-pressed','false')
+        expect(add.first).to_have_attribute('aria-pressed','true')
+        heart.click()
+        add.first.click()
+        expect(heart).to_have_attribute('aria-pressed','true')
+        expect(add.first).to_have_attribute('aria-pressed','false')
+        page.screenshot(path=f'review-{width}-favorite.png')
+        heart.click()
         for i in range(2):
             add.nth(i).click()
             expect(add.nth(i)).to_have_attribute("aria-pressed","true")
@@ -65,6 +83,7 @@ with sync_playwright() as playwright:
             expect(tray).to_be_visible()
             expect(tray).to_have_css("position","absolute")
             expect(tray.locator(".hn-compare-item")).to_have_count(i+1)
+            expect(heart).to_have_attribute('aria-pressed','false')
             if i==1:
                 page.screenshot(path=f"review-{width}-tray.png")
                 tray.locator('.hn-compare-route').click()
