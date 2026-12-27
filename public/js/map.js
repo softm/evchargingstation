@@ -613,9 +613,10 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
       if (type) { queueLabels(); settled(); }
       return type || false;
     },
-    setCenter(point, zoom) {
+    setCenter(point, zoom, { preserveResults = false } = {}) {
       if (!isCoordinate(point) || destroyed) return false;
       userChange('programmatic');
+      if (preserveResults) gate.preserve();
       requestedView = { point: { lat: point.lat, lng: point.lng }, zoom: Math.max(6, Math.min(19, Number.isFinite(zoom) ? zoom : engine?.getZoom() || 14)) };
       engine?.setView(requestedView.point, requestedView.zoom);
       settled();
