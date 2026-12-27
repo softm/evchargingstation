@@ -133,6 +133,13 @@ async function initialGeolocation() {
 
 function cancelMapSearch() { map?.cancelAreaSearch?.(); }
 
+function searchVisibleArea() {
+  const bounds = map?.getBounds();
+  if (!bounds) return;
+  cancelMapSearch();
+  return mapBoundsChanged(bounds, {source:'user'});
+}
+
 async function mapBoundsChanged(bounds, {source} = {}) {
   state.bounds = bounds;
   if (source !== 'user' || !state.manifest || workspace?.ui.root.dataset.workspace === 'saved') return;
@@ -1048,7 +1055,7 @@ workspace=mountWorkspace({
   controls:{
     fit:()=>{map?.setCenter({lat:36.2,lng:127.8},7);$('regionSelect').value='all';$('regionSelect').dispatchEvent(new Event('change'))},
     share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href}),
-    plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:false,layers:api=>{
+    plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchVisibleArea,layers:api=>{
       map?.toggleMapType?.();
       api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
     }},
