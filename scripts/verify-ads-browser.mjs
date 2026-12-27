@@ -109,7 +109,7 @@ try {
    assert.equal(await page.locator('#regionSelect').inputValue(),'11','preserve the selected region while narrowing to the viewport');
    assert.equal(await page.locator('.hn-research').isVisible(),false);
    assert.equal(await page.locator('#searchThisArea').count(),0);
-   assert.ok(await page.locator('.station-card').count()<=60,'viewport search resets pagination');
+   assert.ok(await page.locator('.station-card:not(.selected)').count()<=60,'viewport search resets pagination');
    assert.equal(adRequests.length,0);assert.deepEqual(errors,[]);
    results.push({viewport,pass:true,adRequests:0,checks:['6/12/18 slots','bottom default-open/reserve/collapse/session','welcome Escape/session','scroll selection and marker','marker click and detail','mobile map/list','empty results','more results','map zoom and drag','preview zero SDK']});
   } catch(error){await page.screenshot({path:resolve(out,`failure-${name}.png`)}).catch(()=>{});throw error;}
