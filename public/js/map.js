@@ -1,3 +1,4 @@
+import {gridCluster} from '../vendor/hannun-map/markers.mjs';
 import {createViewportResearch} from '../vendor/hannun-map/controller.mjs';
 /** SOFTM-EV-MAP START 날짜:20261019 : 돌봄한눈의 선택 위치 보존과 배치 계산을 두 실제 지도 제공자에 공통 적용 */
 import * as geometry from '../vendor/hannun-map/popup.mjs';
@@ -48,7 +49,9 @@ export function escapeHtml(value) {
 }
 
 /** SOFTM-EV-VIEWPORT START 날짜:20261019 : 선택 이후 늦은 idle·크기 변경이 목록과 번호를 다시 바꾸지 않도록 실제 탐색 요청만 소비 */
+export const usesViewport = region => region === 'auto';
 export function createViewportGate() {
+  let expectedZoom;
   let preserved = false;
   let pending = null;
   function consumeChange() {
@@ -58,6 +61,15 @@ export function createViewportGate() {
     return source;
   }
   return {
+    expectZoom(zoom) { expectedZoom = zoom; },
+    observeZoom(zoom) {
+      if (!Number.isFinite(zoom)) return;
+      if (Number.isFinite(expectedZoom) && zoom !== expectedZoom) {
+        preserved = false;
+        pending = 'user';
+      }
+      expectedZoom = zoom;
+    },
     preserve() { preserved = true; pending = null; },
     userChange(source) { preserved = false; pending = source === 'programmatic' ? source : 'user'; },
     resize() { if (!preserved && !pending) pending = 'resize'; },
@@ -144,13 +156,33 @@ export function selectMarkerModels(stations, bounds, { selectedId, summaries = n
     if (within(box, station)) {
       visibleCount += 1;
       candidateCount += 1;
-      if (visible.length < cap) visible.push(record);
+      visible.push(record);
     } else if (within(padded, station)) {
       candidateCount += 1;
       if (buffer.length < cap) buffer.push(record);
     }
   }
-  const picked = [...visible];
+  // Keep the leading ranks, then take turns across occupied viewport cells.
+  const picked = visible.slice(0, visible.length <= cap ? cap : Math.min(5, cap));
+  if (picked.length < cap && visible.length > cap) {
+    const side = Math.floor(Math.sqrt(cap - picked.length));
+    const cell = gridCluster(1);
+    const view = {zoom: 0};
+    const axis = (v, lo, hi) => Math.min(side - 1, side * (v - lo) / (hi - lo || 1));
+    const groups = new Map();
+    for (let i = picked.length; i < visible.length; i++) {
+      const row = visible[i], {lat, lng} = row.station;
+      const key = cell({x:axis(lng,box.west,box.east), y:axis(lat,box.south,box.north)}, view);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (let depth = 0; picked.length < cap; depth++) {
+      for (const group of groups.values()) {
+        if (group[depth]) picked.push(group[depth]);
+        if (picked.length === cap) break;
+      }
+    }
+  }
   if (selected && !picked.some(record => record.id === selected.id)) {
     if (picked.length >= cap) picked.pop();
     picked.push(selected);
@@ -444,8 +476,14 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     if (!labelFrame && !destroyed) labelFrame = requestAnimationFrame(layoutLabels);
   }
 
+  function setInternalView(point, zoom) {
+    gate.expectZoom(zoom);
+    engine.setView(point, zoom);
+  }
+
   function settled() {
     if (destroyed) return;
+    gate.observeZoom(engine?.getZoom());
     if (engine) host.dataset.markerScale = markerScale(engine.getZoom());
     host.dataset.mapType = engine?.getMapType?.() === 'satellite' ? 'hybrid' : 'normal';
     queueLabels();
@@ -512,7 +550,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     host.dataset.mapProvider = engine.provider;
     note.textContent = providerNote();
     note.title = fallbackReason || (engine.provider === 'naver' ? '네이버 지도' : 'OpenStreetMap 지도 데이터');
-    engine.setView(requestedView.point, requestedView.zoom);
+    setInternalView(requestedView.point, requestedView.zoom);
     draw();
     if (locationPoint) locationMarker = engine.addLocation(locationPoint);
   }
@@ -571,8 +609,9 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     event.stopPropagation();
     onSelect(pin.dataset.stationId);
   }, true);
-  listen(canvas, 'wheel', userChange, { capture: true, passive: true });
+  listen(canvas, 'wheel', () => { userChange(); settled(); }, { capture: true, passive: true });
   listen(canvas, 'touchstart', event => { if (event.touches.length > 1) userChange(); }, { capture: true, passive: true });
+  listen(canvas, 'touchend', () => { if (!gate.isPreserved()) settled(); }, { capture: true, passive: true });
   listen(canvas, 'dblclick', event => { if (!event.target.closest('.ev-map-pin')) userChange(); }, true);
   listen(canvas, 'keydown', event => {
     if (event.target.closest('.ev-map-pin')) return;
@@ -596,14 +635,14 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
       gate.preserve();
       selection = station.id;
       requestedView = { point: { lat: station.lat, lng: station.lng }, zoom: Math.max(6, Math.min(19, Number.isFinite(zoom) ? zoom : 15)) };
-      engine?.setView(requestedView.point, requestedView.zoom);
+      if (engine) setInternalView(requestedView.point, requestedView.zoom);
       draw();
       focusFrame = requestAnimationFrame(() => {
         if (!engine || destroyed || !gate.isPreserved()) return;
         const mapRect = canvas.getBoundingClientRect();
         const covering = obstacles().filter(rect => rect.left < mapRect.right && rect.right > mapRect.left && rect.top < mapRect.bottom && rect.bottom > mapRect.top).sort((a, b) => b.width * b.height - a.width * a.height)[0];
         const point = geometry.focusCenter(requestedView.point, engine.getBounds(), mapRect, covering, { top: 64, right: 64, bottom: 36, left: 28, gap: 20 });
-        if (isCoordinate(point)) engine.setView(point, requestedView.zoom);
+        if (isCoordinate(point)) setInternalView(point, requestedView.zoom);
         queueLabels();
       });
       return true;
@@ -626,7 +665,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
       userChange('programmatic');
       if (preserveResults) gate.preserve();
       requestedView = { point: { lat: point.lat, lng: point.lng }, zoom: Math.max(6, Math.min(19, Number.isFinite(zoom) ? zoom : engine?.getZoom() || 14)) };
-      engine?.setView(requestedView.point, requestedView.zoom);
+      if (engine) setInternalView(requestedView.point, requestedView.zoom);
       settled();
       return true;
     },

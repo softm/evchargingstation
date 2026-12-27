@@ -11,7 +11,7 @@ import {mountWorkspace} from './workspace.js';
 let workspace;
 import {mountStationComparison} from './station-comparison.js';
 import {mountStationFilters} from './filters.js';
-import { createMap, parseSharedView, DEFAULT_BROWSE_ZOOM } from './map.js';
+import { createMap, parseSharedView, DEFAULT_BROWSE_ZOOM, usesViewport } from './map.js';
 import { revealSelectedCard, bindListScrollSelection } from './selection.js';
 import { createAdManager } from './ads.js';
 import { mountListAds } from './ad-list.js';
@@ -166,14 +166,16 @@ async function mapBoundsChanged(bounds, {source} = {}) {
   state.navigationRevision++;
   initialRegionPending = false;
   cancelSelectedListReveal();
+  // Explicit provinces and national search keep their scope while navigating.
+  if (!usesViewport(state.region)) return;
   userArea = true;
+  // A different viewport may have no confirmed stations. Coalesce gestures
+  // and respect the last request's cooldown, including upstream failures.
+  nextAutomatic = Math.min(nextAutomatic, Math.max(Date.now(), nextViewportCheck));
   appliedBounds = bounds;
   state.center = map?.getCenter() || state.center;
   state.sharedId = null;
-  state.listLimit = 60;
-  if (state.region === 'auto') await loadRegions();
-  else render();
-  if (workspace) workspace.scroller.scrollTop = 0;
+  await loadRegions();
 }
 
 function readFavorites() {
@@ -344,6 +346,7 @@ function stationCard(station, asSummary=false) {
   </article>`;
 }
 
+let nextViewportCheck = 0;
 let nearbyTimer, nearbyBusy = false, nextAutomatic = 0, nextManual = 0;
 let nearbyScope = '', nearbyMessage = '';
 const nearbyButton = document.createElement('button');
@@ -354,7 +357,7 @@ nearbyButton.hidden = true;
 nearbyButton.onclick = () => void lookupNearby(true);
 
 function scopedRows(stations) {
-  return (userArea || state.region === 'auto') && appliedBounds
+  return usesViewport(state.region) && appliedBounds
     ? stations.filter(station => insideMapBounds(station, appliedBounds))
     : stations;
 }
@@ -372,8 +375,8 @@ function updateNearby(saved,now) {
   nearbyButton.disabled = nearbyBusy || state.loading;
   nearbyButton.textContent = nearbyBusy ? '가까운 충전소 상태 확인 중…' :
     nearbyMessage || '상태 갱신 지연 · 가까운 3곳까지 확인';
-  if (lookupAllowed() && !nearbyBusy && now >= nextAutomatic)
-    nearbyTimer = setTimeout(()=>void lookupNearby(false),800);
+  if (lookupAllowed() && !nearbyBusy)
+    nearbyTimer = setTimeout(()=>void lookupNearby(false),Math.max(800, nextAutomatic - now));
 }
 async function lookupNearby(manual) {
   if (!lookupAllowed() || nearbyBusy) return;
@@ -386,10 +389,15 @@ async function lookupNearby(manual) {
   const rows = nearestStale(scopedRows(allStations()),state,liveStatus,now,threshold());
   nextAutomatic = now + 300000;
   if (!rows.length) { nearbyButton.textContent = '추가로 확인할 곳 없음 · 다시 확인'; return; }
+  nextViewportCheck = now + 15000;
   nearbyBusy = true;
   updateNearby(false,now);
   try {
     const {checked,error} = await checkNearby(rows,liveStatus,()=>lookupAllowed() && scope===nearbyScope);
+    if (error) {
+      nextViewportCheck = Date.now() + 60000;
+      nextAutomatic = Math.max(nextAutomatic, nextViewportCheck);
+    }
     nextManual = Date.now() + (error ? 60000 : 5000);
     if (scope===nearbyScope) {
       nearbyMessage = error ? '직접 조회 지연 · 다시 확인' : checked+'곳 조회 · 다음 충전소 확인';
@@ -440,7 +448,7 @@ function render() {
   }
   workspace?.sync(shown,$('stationDialog').open?state.selectedId:null);
   syncAds();
-  if (state.selectedId) queueSelectedListReveal(state.selectedId);
+  // Selection handlers reveal once. Periodic renders preserve manual scrolling.
   const warningCodes = new Set((state.manifest?.warnings || []).map(item => item.code));
   const knownWarnings = new Set(['NOT_CONFIGURED', 'UNCONFIGURED', 'INITIALIZING', 'INVALID_COORDINATES']);
   const collectionFailed = [...warningCodes].some(code => !knownWarnings.has(code));
