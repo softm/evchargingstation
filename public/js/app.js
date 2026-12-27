@@ -1126,11 +1126,22 @@ await initializeMap();
 await refresh();
 publicLists.receive(allStations());
 if (state.filters.query.trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
+// A collapsed mobile sheet can measure zero when the list is first mounted.
+// Recheck existing placements when the real scroll container gains width.
+let lastListWidth;
+const listSizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (width === lastListWidth) return;
+  lastListWidth = width;
+  if (width > 0) listAds.sync();
+}) : null;
+listSizeObserver?.observe(workspace.scroller);
+
 function startPolling() {
   clearInterval(refreshTimer);
   refreshTimer = setInterval(() => { if (document.hidden) return; if (!demo) { void refreshSelectedStatus(); refresh(); } else { render(); const station = currentStation(); if (station && $('stationDialog').open) renderDetails(station); } }, 60000);
 }
 startPolling();
 welcomeAd.start();
-window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
+window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listSizeObserver?.disconnect();listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });

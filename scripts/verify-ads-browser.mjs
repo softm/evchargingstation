@@ -24,9 +24,15 @@ try {
     await page.locator('.hn-float button:first-child').click();
     await page.waitForFunction(()=>document.querySelector('.service-ui')?.dataset.sheet==='split');
     await page.locator('.hn-grip').press('End');
+    await page.waitForFunction(()=>document.querySelector('.service-ui')?.dataset.sheet==='list' &&
+      document.querySelector('.hn-list')?.getBoundingClientRect().width>0);
    }
    assert.equal(await page.locator('.station-card').count(),60);
    assert.equal(await page.locator('.adfit-banner[data-after-station]').count(),3);
+   if(viewport.width>320){
+    await page.waitForFunction(()=>[...document.querySelectorAll('.adfit-banner[data-after-station]')]
+      .filter(s=>!s.hidden&&s.getBoundingClientRect().width>=320).length===3,null,{timeout:7000});
+   }
    const placement=await page.locator('.adfit-banner[data-after-station]').evaluateAll(slots=>slots.map(s=>({position:Number(s.dataset.afterStation),width:s.getBoundingClientRect().width,hidden:s.hidden})));
    assert.deepEqual(placement.map(s=>s.position),[6,12,18]);
    if(viewport.width>320)assert.equal(placement.filter(s=>!s.hidden).length,3);
