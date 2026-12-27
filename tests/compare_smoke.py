@@ -199,5 +199,26 @@ with sync_playwright() as playwright:
         assert not errors, errors
         page.close()
         print("PASS", width,flush=True)
+    # Verify the sheet transition with preview slots only. No ad SDK or live data.
+    for width,expected in [(390,3),(320,0)]:
+        sheet=browser.new_page(viewport={"width":width,"height":844},service_workers="block")
+        sheet.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
+        region=dict(code="11",name="서울특별시",path="fixture.json",stationCount=60)
+        rows=[dict(station,id=f"FIX{i:03}",name=f"서울 {i:03}") for i in range(60)]
+        sheet.route("**/data/manifest.json*", lambda r:r.fulfill(json=dict(data,totalStations=60,regions=[region])))
+        sheet.route("**/data/fixture.json*",lambda r:r.fulfill(json=dict(data,regionCode="11",complete=True,stations=rows)))
+        sheet.goto(origin+"?region=11&sort=name&ad-preview=1")
+        expect(sheet.locator("#welcomeAdDialog")).to_be_visible()
+        sheet.keyboard.press("Escape")
+        sheet.locator('.hn-float button:first-child').click()
+        expect(sheet.locator(".service-ui")).to_have_attribute("data-sheet","split")
+        sheet.locator(".hn-grip").press("End")
+        expect(sheet.locator(".service-ui")).to_have_attribute("data-sheet","list")
+        expect(sheet.locator(".station-card")).to_have_count(60)
+        expect(sheet.locator(".adfit-banner[data-after-station]")).to_have_count(3)
+        expect(sheet.locator(".adfit-banner[data-after-station]:visible")).to_have_count(expected)
+        assert sheet.locator(".adfit-creative iframe").count()==0
+        sheet.close()
+        print("PASS sheet layout",width,flush=True)
     browser.close()
 server.shutdown()
