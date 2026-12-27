@@ -4,6 +4,7 @@ import { summarizeCollection } from '../public/js/data-status-model.js';
 import { validAdUnit } from '../public/js/ads.js';
 import { unpackSearchIndex } from '../public/js/national-search.js';
 import vm from 'node:vm';
+import {workerData} from './worker-data.mjs';
 import {buildAdConfig} from './ad-config.mjs';
 
 const rawUrl = process.env.DEPLOYMENT_URL || process.argv[2];
@@ -18,10 +19,13 @@ const attempts = Number(process.env.DEPLOYMENT_CHECK_ATTEMPTS || 8);
 if (!Number.isInteger(attempts) || attempts < 1 || attempts > 12) throw new Error('Invalid retry count.');
 
 async function get(resource, json = false) {
-  const url = new URL(resource, base);
+  const fromWorker=resource.startsWith('data/');
+  const url = fromWorker ? new URL(resource.slice(5),workerData) : new URL(resource,base);
+  if(fromWorker && !url.href.startsWith(workerData)) throw Error('Unexpected data path');
   // Ask the CDN for the currently published release, not a cached previous build.
   url.searchParams.set('verify', `${expectedRevision.slice(0, 12) || 'current'}-${Date.now()}`);
-  const response = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { 'Cache-Control': 'no-cache' } });
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect:fromWorker?'error':'follow',headers: { 'Cache-Control': 'no-cache', ...(fromWorker?{Origin:base.origin}:{}) } });
+  if (fromWorker && !['*',base.origin].includes(response.headers.get('access-control-allow-origin'))) throw Error('Data CORS mismatch');
   if (!response.ok) throw new Error(`${resource}: HTTP ${response.status}`);
   return json === 'bytes' ? new Uint8Array(await response.arrayBuffer()) : json ? response.json() : response.text();
 }
@@ -33,6 +37,10 @@ async function verify() {
     get('js/ads.js'), get('css/ads.css'), get('ad-config.js'), get('privacy.html'), get('js/station-details.js'), get('css/details.css')
   ]);
   if (!html.includes('id="appLayout"') || !html.includes('./js/app.js')) throw new Error('Published root is not the charging app.');
+  const settings={window:{}};
+  vm.runInNewContext(await get('config.js'),settings,{timeout:1000});
+  const config=settings.window.EV_CONFIG;
+  if (build.dataBaseUrl!==workerData || config?.apiBaseUrl || config?.dataBaseUrl!==workerData) throw Error('Wrong public data address');
   if (!build.sourceRevision) throw new Error('Published build has no source revision.');
   if (expectedRevision && build.sourceRevision !== expectedRevision) throw new Error('Published revision does not match this workflow.');
   if (expectedRevision && !html.includes(`./js/app.js?v=${expectedRevision}`)) throw new Error('Published entrypoint has no release cache version.');

@@ -7,6 +7,7 @@ import { buildSearchIndex } from './build-search-index.mjs';
 import { versionAssets } from './version-assets.mjs';
 import { buildAdConfig, normalizeMigratedAdEnvironment } from './ad-config.mjs';
 
+import { stageRegions, workerData } from './worker-data.mjs';
 import { buildSeo } from './seo.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -23,6 +24,13 @@ for (const [key, field] of Object.entries(variables)) {
   // Blank Actions variables must preserve source defaults. Use DISABLE_NAVER_MAP=true to disable explicitly.
   if (process.env[key]) config[field] = process.env[key];
 }
+const remote = process.env.EV_PAGES_BUILD === 'true';
+if (remote) {
+  config.apiBaseUrl='';
+  config.dataBaseUrl=workerData;
+} else if (!process.env.PUBLIC_EV_DATA_BASE_URL) {
+  config.dataBaseUrl='./data';
+}
 if (process.env.DISABLE_NAVER_MAP === 'true') config.naverMapClientId = '';
 for (const key of ['apiBaseUrl', 'dataBaseUrl','statusApiBaseUrl']) {
   const value = config[key] || '';
@@ -36,15 +44,24 @@ if(migrated)console.warn('Ignored the stale mobile AdFit override after its docu
 const adConfig = buildAdConfig(context.window.EV_AD_CONFIG,adEnvironment);
 await writeFile(path.join(output, 'ad-config.js'), `/* Public AdFit configuration. */\nwindow.EV_AD_CONFIG = Object.freeze(${JSON.stringify(adConfig, null, 2)});\n`);
 console.log(`AdFit: ${adConfig.enabled ? Object.values(adConfig.units).filter(slot=>slot.unit).length : 0} configured units; actual serving is not verified by a build. Welcome popup ad requests remain disabled.`);
-const manifest = JSON.parse(await readFile(path.join(output, 'data/manifest.json'), 'utf8'));
-if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.regions)) throw new Error('Invalid data manifest');
-const compression = await compressRegionFiles(path.join(output, 'data'), manifest);
-const searchIndex = await buildSearchIndex(path.join(output, 'data'), manifest);
-await buildSeo(output, manifest);
-await writeFile(path.join(output, 'data/manifest.json'), JSON.stringify(manifest) + '\n');
-await writeFile(path.join(output, 'build-info.json'), JSON.stringify({version:'0.1.0',builtAt:new Date().toISOString(),sourceRevision:process.env.GITHUB_SHA||null,dataMode:manifest.mode,scheduledCollectionEnabled:process.env.SCHEDULED_COLLECTION_ENABLED==='true'},null,2)+'\n');
-console.log(`Built dist/ — ${manifest.mode}, ${manifest.totalStations || 0} stations. Region bytes ${compression.originalBytes} -> ${compression.publishedBytes}, gzip ${compression.gzipRegions}/${compression.regions}. No API secret is bundled.`);
-console.log(`National search: ${searchIndex.stationCount} stations, ${searchIndex.originalBytes} -> ${searchIndex.publishedBytes} bytes.`);
+const dataDirectory=path.join(output,'data');
+let manifest;
+if (remote) {
+  await rm(dataDirectory,{recursive:true,force:true});
+  manifest=await stageRegions(dataDirectory);
+  await buildSeo(output,manifest);
+  await rm(dataDirectory,{recursive:true,force:true});
+} else {
+  // Keep offline builds, local fixtures and development previews self-contained.
+  manifest = JSON.parse(await readFile(path.join(dataDirectory,'manifest.json'), 'utf8'));
+  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.regions)) throw new Error('Invalid data manifest');
+  await compressRegionFiles(dataDirectory, manifest);
+  await buildSearchIndex(dataDirectory, manifest);
+  await buildSeo(output, manifest);
+  await writeFile(path.join(dataDirectory,'manifest.json'), JSON.stringify(manifest) + '\n');
+}
+await writeFile(path.join(output, 'build-info.json'), JSON.stringify({version:'0.1.0',builtAt:new Date().toISOString(),sourceRevision:process.env.GITHUB_SHA||null,dataMode:manifest.mode,dataBaseUrl:config.dataBaseUrl,scheduledCollectionEnabled:process.env.SCHEDULED_COLLECTION_ENABLED==='true'},null,2)+'\n');
+console.log('Web build',manifest.mode,manifest.totalStations,'stations',config.dataBaseUrl);
 
 // Version UI assets independently of scheduled data snapshots.
 {

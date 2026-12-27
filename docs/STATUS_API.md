@@ -1,5 +1,8 @@
 # 충전소 직접 상태 조회 서버
 
+> 운영 경로 변경 · 2026-12-28 KST
+> [Worker 저장소의 수집 작업](https://github.com/softm/evchargingstation-worker/actions/workflows/collect-and-deploy.yml)이 전국 원본, 검색 인덱스, 요금, 256개 등록부를 [전용 데이터 주소](https://softm.github.io/evchargingstation-worker/data/manifest.json)에 게시한다. 웹의 deploy-web.yml은 UI와 SEO만 게시한다. 이전 웹 수집 경로와 실행 이력은 과거 운영 기록이다.
+
 GitHub Pages의 gzip 시설·전국 검색 자료는 그대로 사용한다. Cloudflare Worker가 상세 화면에서 선택한 충전소만 한국환경공단 `getChargerInfo`로 조회한다. 변경분 API의 빈 응답을 충전소 전체 정상 확인으로 해석하지 않는다.
 
 - 프로젝트 `evchargingstation-status`는 [별도 Worker 저장소](https://github.com/softm/evchargingstation-worker)에서 실행된다. [배포와 복구](WORKER.md)를 참조한다.
