@@ -69,6 +69,7 @@ with sync_playwright() as playwright:
         expect(pane).to_be_visible()
         page.screenshot(path=f"review-{width}-detail.png")
         assert pane.evaluate('el=>el.scrollWidth <= el.clientWidth + 1')
+        expect(pane.locator('[data-action=detail-favorite]')).to_contain_text('즐겨찾기')
         expect(pane.locator('.detail-status-lead')).to_be_visible()
         for target in ('ev-fees','ev-units','ev-nearby'):
             pane.locator(f'[data-jump="{target}"]').click()

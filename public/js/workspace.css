@@ -179,7 +179,9 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
 .service-ui #detailContent{container-type:inline-size;overflow-wrap:anywhere}
 .service-ui #detailContent .detail-top{padding:12px 14px 8px}
 .service-ui #detailContent .detail-address{margin:0;line-height:1.5}
-.service-ui #detailContent .detail-actions{grid-template-columns:minmax(0,1fr) 44px;margin-top:6px}
+.service-ui #detailContent .detail-actions{grid-template-columns:minmax(0,1fr) minmax(105px,38%);margin-top:6px}
+.service-ui #detailContent [data-action=detail-favorite] span{font-size:18px;line-height:1}
+.service-ui #detailContent [data-action=detail-favorite][aria-pressed=true]{background:#e5f6ef;color:#005845;border-color:#70b39c}
 .service-ui #detailContent .detail-section{padding:14px}
 .service-ui #detailContent .detail-section h3{margin:0 0 8px}
 .service-ui #detailContent .ev-overview{padding-top:6px}

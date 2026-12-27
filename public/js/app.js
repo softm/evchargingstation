@@ -757,21 +757,21 @@ function renderDetails(station) {
     <div class="detail-top"><p class="detail-eyebrow">${demo ? '화면 체험 · 가상 충전소' : esc(station.operatorName || '운영사 미확인')}</p>
       <p class="detail-address">${esc(station.address || '주소 미확인')}${station.address ? `<button class="icon-button" type="button" data-action="copy-address" aria-label="주소 복사">${icon('copy')}</button>` : ''}${station.detailAddress ? `<br>${esc(station.detailAddress)}` : ''}</p>
       <div class="detail-actions">${nav ? `<a class="button primary" href="${esc(naver)}" target="_blank" rel="noopener noreferrer">${icon('nav')}네이버 지도</a><a class="button" href="${esc(kakao)}" target="_blank" rel="noopener noreferrer">카카오 길찾기</a>` : `<button class="button" type="button" data-action="${demo ? 'demo-navigation' : 'missing-location'}">${icon('nav')}${demo ? '예시 위치' : '위치 미확인'}</button>`}
-        <button class="button icon-only" type="button" data-action="detail-favorite" aria-label="${state.favorites.has(station.id) ? '저장 해제' : '충전소 저장'}" aria-pressed="${state.favorites.has(station.id)}"></button>
+        <button class="button" type="button" data-action="detail-favorite" aria-pressed="${state.favorites.has(station.id)}"><span aria-hidden="true">${state.favorites.has(station.id) ? '♥' : '♡'}</span>즐겨찾기</button>
         <button class="button icon-only" type="button" data-action="share" aria-label="충전소 공유">${icon('share')}</button></div></div>
     ${comparison.button(station,esc)}
     ${demo ? '<div class="detail-demo"><strong>화면 체험용 가상 정보입니다.</strong><br>실제 충전소나 이용 가능한 충전 상태를 나타내지 않습니다.</div>' : ''}
+    <nav class="ev-jumps" aria-label="충전소 상세 바로가기">
+      <button type="button" data-jump="ev-units">충전기별 정보</button>
+      <button type="button" data-jump="ev-fees">요금·계산</button>
+      <button type="button" data-jump="ev-nearby">주변 충전소</button>
+    </nav>
     <section class="detail-section ev-overview" aria-label="충전 상태 한눈에">${statusSummaryHTML(station, region, options)}</section>
     <section class="detail-section"><h3>방문 전 확인</h3><div class="visit-checks">
       <span>${esc(isOpen24(station) ? '24시간 이용 등록' : station.useTime || '운영시간 미확인')}</span>
       <span${station.parkingFree !== true ? ' class="warning"' : ''}>${esc(station.parkingFree === true ? '주차 무료 등록' : station.parkingFree === false ? '주차 유료 등록' : '주차료 미확인')}</span>
       <span${station.restricted !== false ? ' class="warning"' : ''}>${esc(station.restricted === true ? '이용 대상 제한' : station.restricted === false ? '이용 제한 없음 등록' : '출입 조건 미확인')}</span></div>
       ${station.restrictionReason ? `<p class="visit-restriction">출입 안내: ${esc(station.restrictionReason)}</p>` : ''}</section>
-    <nav class="ev-jumps" aria-label="충전소 상세 바로가기">
-      <button type="button" data-jump="ev-units">충전기별 정보</button>
-      <button type="button" data-jump="ev-fees">요금·계산</button>
-      <button type="button" data-jump="ev-nearby">주변 충전소</button>
-    </nav>
     <section class="detail-section" id="ev-units" tabindex="-1"><div class="charger-section-heading"><h3>충전기별 정보</h3><span>전체 ${(station.chargers || []).length}기</span></div>
       ${chargerRowsHTML(station, region, state.fees, options)}</section>
     <section class="detail-section"><h3>시설·이용 안내</h3><dl class="detail-info">
