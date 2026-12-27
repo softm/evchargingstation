@@ -48,7 +48,7 @@ def check(browser,width):
         return page.evaluate('window.readEvViewport()')
     point=page.locator('#map .ev-map-canvas').bounding_box()
     x,y=point['x']+point['width']*.53,point['y']+point['height']*(.35 if width==390 else .49)
-    for kind in (['button','wheel'] if width==1360 else ['button','drag']):
+    for kind in (['button','wheel'] if width==1360 else ['button','drag','pinch']):
         changes=0
         for i in range(10):
             d=1 if i%2==0 else -1
@@ -58,6 +58,24 @@ def check(browser,width):
             elif kind=='wheel':
                 page.mouse.move(x,y)
                 page.mouse.wheel(0,-d*120)
+            elif kind=='pinch':
+                # Dispatch two-finger touch sequences to the SDK itself. The
+                # probe never invokes zoom methods or the app's search code.
+                page.evaluate('''async ([x,y,d])=>{
+                  const el=document.elementFromPoint(x,y);
+                  const step=async (type,r)=>{
+                    const touches=[-1,1].map((k,i)=>new Touch({identifier:i+1,target:el,
+                      clientX:x+k*r,clientY:y,screenX:x+k*r,screenY:y,pageX:x+k*r,pageY:y}));
+                    const live=type==='touchend'?[]:touches;
+                    el.dispatchEvent(new TouchEvent(type,{touches:live,targetTouches:live,
+                      changedTouches:touches,bubbles:true,cancelable:true,view:window}));
+                    await new Promise(done=>requestAnimationFrame(done));
+                  };
+                  const a=d>0?44:95,b=d>0?95:44;
+                  await step('touchstart',a);
+                  for(let i=1;i<=12;i++)await step('touchmove',a+(b-a)*i/12);
+                  await step('touchend',b);
+                }''',[x,y,d])
             else:
                 page.mouse.move(x,y)
                 page.mouse.down()
@@ -70,9 +88,7 @@ def check(browser,width):
             if kind!='drag':
                 assert (current['zoom']-previous['zoom'])*d>0,(width,kind,i,current)
             assert current['wanted']==current['displayed']==current['cards'],(width,kind,i,current)
-            assert all(item in current['wanted'] for item in current['markers']),(width,kind,i,current)
-            if current['wanted']:
-                assert current['markers'],(width,kind,i,current)
+            assert current['markers']==current['wanted'],(width,kind,i,current)
             changes+=int(current['wanted']!=previous['displayed'])
             print(width,kind,i+1,current,flush=True)
         assert changes, (width,kind,'Never changed the results')

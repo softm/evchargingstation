@@ -137,3 +137,20 @@ test('teardown cancels pending work, removes callback ownership and cannot re-re
  m.destroy();assert.equal(f.win[callback],undefined);assert.equal(f.timers.size,0);assert.equal(f.host.hidden,true);
  s.update({eligible:true});f.visibleAll();assert.equal(f.networkScripts().length,1);
 });
+
+test('AdMobNative/1 WebViews never request AdFit or reserve web ad space even in preview',()=>{
+ for(const preview of [true,false]){
+  const f=adFixture({width:390});
+  f.win.navigator={userAgent:'Mozilla/5.0 (Linux; Android 15; wv) EVChargingStationAndroid/1 AdMobNative/1'};
+  const m=manager(f,{preview});
+  const list=mountListAds({root:f.root,manager:m,doc:f.doc});
+  const bottom=mountBottomAd({host:f.bottom,manager:m,doc:f.doc,win:f.win});
+  render(list,60);f.visibleAll();f.resize(1024);bottom.sync();
+  assert.equal(m.enabled,false);assert.equal(m.preview,false);
+  assert.deepEqual(list.hosts,[]);assert.equal(f.host.hidden,true);
+  assert.equal(f.bottom.hidden,true);assert.equal(f.panel.hidden,true);
+  assert.equal(f.networkScripts().length,0);assert.equal(m.requestCount,0);
+  assert.equal(f.root.children.flatMap(n=>[...n.innerHTML.matchAll(/data-station-id=/g)]).length,60);
+  bottom.destroy();m.destroy();
+ }
+});
