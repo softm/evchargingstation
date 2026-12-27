@@ -2,7 +2,7 @@
 window.EV_CONFIG = Object.freeze({
   naverMapClientId: 'etfcybk8vf',
   apiBaseUrl: '',
-  dataBaseUrl: './data',
+  dataBaseUrl: 'https://softm.github.io/evchargingstation-worker/data/',
   statusApiBaseUrl: 'https://evchargingstation-status.softm.workers.dev/api',
   freshnessThresholdSeconds: 600
 });

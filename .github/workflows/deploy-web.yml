@@ -1,0 +1,158 @@
+name: Build and deploy EV web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  statuses: write
+concurrency:
+  group: evchargingstation-pages
+  cancel-in-progress: false
+
+jobs:
+  # A migration commit can read the previous KST count once. No credentials or API calls.
+  usage:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[handoff]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            .cache/evchargingstation
+            public/data
+          key: evchargingstation-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: evchargingstation-data-v1-
+          fail-on-cache-miss: true
+      - name: Read KST date and aggregate only
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          from datetime import date
+          from pathlib import Path
+          row = json.loads(Path('.cache/evchargingstation/budget.json').read_text())
+          day = date.fromisoformat(row['date']).isoformat()
+          count = row['calls']
+          assert type(count) is int and count >= 0
+          print(f'EV_COLLECTION_HANDOFF={day}:{count}')
+          PYTHON
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Check application contracts
+        run: npm run check
+      - name: Test application
+        run: npm test
+      - name: Build web and region SEO from the Worker Pages release
+        env:
+          EV_PAGES_BUILD: 'true'
+          PUBLIC_NAVER_MAP_CLIENT_ID: ${{ vars.PUBLIC_NAVER_MAP_CLIENT_ID }}
+          PUBLIC_EV_STATUS_API_BASE_URL: ${{ vars.PUBLIC_EV_STATUS_API_BASE_URL }}
+          PUBLIC_ADFIT_BANNER_UNIT: ${{ vars.PUBLIC_ADFIT_BANNER_UNIT }}
+          PUBLIC_ADFIT_ENABLED: ${{ vars.PUBLIC_ADFIT_ENABLED }}
+          PUBLIC_ADFIT_LIST_1_UNIT: ${{ vars.PUBLIC_ADFIT_LIST_1_UNIT }}
+          PUBLIC_ADFIT_LIST_2_UNIT: ${{ vars.PUBLIC_ADFIT_LIST_2_UNIT }}
+          PUBLIC_ADFIT_LIST_3_UNIT: ${{ vars.PUBLIC_ADFIT_LIST_3_UNIT }}
+          PUBLIC_ADFIT_BOTTOM_DESKTOP_UNIT: ${{ vars.PUBLIC_ADFIT_BOTTOM_DESKTOP_UNIT }}
+          PUBLIC_ADFIT_BOTTOM_MOBILE_UNIT: ${{ vars.PUBLIC_ADFIT_BOTTOM_MOBILE_UNIT }}
+          PUBLIC_ADFIT_WELCOME_UNIT: ${{ vars.PUBLIC_ADFIT_WELCOME_UNIT }}
+          SCHEDULED_COLLECTION_ENABLED: 'true'
+        run: npm run build
+      - uses: actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: dist
+          name: evchargingstation-pages-${{ github.run_attempt }}
+          retention-days: 1
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: evchargingstation-pages-${{ github.run_attempt }}
+      - name: Verify published application
+        env:
+          DEPLOYMENT_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: npm run verify:deployment
+      - name: Install browser verification dependencies
+        run: npm install --prefix .cache/ad-browser --no-save --no-package-lock playwright@1.64.1
+      - name: Install verification browser
+        run: .cache/ad-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify published ad layout and map selection
+        env:
+          DEPLOYMENT_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node scripts/verify-ads-browser.mjs
+      - name: Keep ad layout screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v5.0.0
+        with:
+          name: evchargingstation-ad-verification
+          path: verification/ads
+          retention-days: 1
+      - name: Verify zoom-dependent markers and station selection
+        if: always() && steps.deployment.conclusion == 'success'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node scripts/verify-markers-browser.mjs
+      - name: Keep marker screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v5.0.0
+        with:
+          name: evchargingstation-marker-verification
+          path: verification/markers
+          retention-days: 1
+      - name: Verify mobile map focus mode
+        if: always() && steps.deployment.conclusion == 'success'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node scripts/verify-map-focus-browser.mjs
+      - name: Keep map focus screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v5.0.0
+        with:
+          name: evchargingstation-map-focus-verification
+          path: verification/map-focus
+          retention-days: 1
+      - name: Report deployment verification status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+        run: |
+          case "$RESULT" in
+            success) state=success ;;
+            failure) state=failure ;;
+            *) state=error ;;
+          esac
+          curl --fail-with-body --silent --show-error -L \
+            -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -d "{\"state\":\"$state\",\"target_url\":\"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\",\"description\":\"Deployment and browser verification: $RESULT\",\"context\":\"evchargingstation/deploy-verification\"}"
