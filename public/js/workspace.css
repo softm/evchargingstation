@@ -203,3 +203,10 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
  .service-ui #detailContent .detail-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .service-ui #detailContent .detail-status{flex-direction:row;justify-content:space-evenly;align-items:center}
 }
+
+.service-ui[data-care-layout] .results-title h2{font-size:14px}
+.service-ui[data-care-layout] .results-title h2::before{content:'검색 범위 내 '}
+.service-ui[data-care-layout][data-workspace=search] .hn-tools .hn-count::before{content:'표시 ';font-size:12px}
+.service-ui[data-care-layout] .search-panel :is(.select-row,.filter-chips){gap:6px;min-width:0}
+.service-ui[data-care-layout] .search-panel .select-row>label{min-width:0}
+@media(max-width:360px){.service-ui[data-care-layout] .hn-tools .hn-count::before{content:none}}
