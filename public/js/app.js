@@ -1,3 +1,4 @@
+import {showLocationHelp} from '../vendor/hannun-map/location-help.mjs';
 import {createLocation} from '../vendor/hannun-map/location.mjs';
 import {nearestStale,checkNearby} from './nearby-status.js';
 import {createResultFit} from '../vendor/hannun-map/explore.mjs';
@@ -1001,7 +1002,10 @@ function bindEvents() {
       await loadRegions();
       toast('내 위치 주변 충전소를 조회했습니다.');
     } catch (error) {
-      if (revision === state.navigationRevision) toast(error.message);
+      if (revision === state.navigationRevision) {
+        if (error.reason || error.code) showLocationHelp(error,{retry:()=>$('locateButton').click()});
+        else toast(error.message);
+      }
     } finally { $('locateButton').disabled = false;  }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !demo) { void refreshSelectedStatus(); refresh(); } });
