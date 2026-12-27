@@ -100,15 +100,25 @@ try {
     await page.locator('.hn-grip').press('Home');
     await page.waitForFunction(()=>document.querySelector('.service-ui')?.dataset.sheet==='focus');
    }
+   const provinceScope=await page.locator('#scopeLabel').textContent();
+   const provinceCount=await page.locator('#resultCount').textContent();
+   assert.match(provinceScope,/서울.*전체/);
    await page.getByRole('button',{name:'지도 확대',exact:true}).click();
    await page.getByRole('button',{name:'지도 축소',exact:true}).click();
    const mapBox=await page.locator('#map').boundingBox();
    await page.mouse.move(mapBox.x+mapBox.width*0.6,mapBox.y+mapBox.height*0.6);await page.mouse.down();
    await page.mouse.move(mapBox.x+mapBox.width*0.6+40,mapBox.y+mapBox.height*0.6+25,{steps:8});await page.mouse.up();
-   await page.waitForFunction(()=>document.querySelector('#scopeLabel').textContent==='현재 지도 안');
-   assert.equal(await page.locator('#regionSelect').inputValue(),'11','preserve the selected region while narrowing to the viewport');
+   // The SDK's final idle event has a 400 ms debounce. Catch delayed resets too.
+   await page.waitForTimeout(1000);
+   assert.equal(await page.locator('#regionSelect').inputValue(),'11');
+   assert.equal(await page.locator('#scopeLabel').textContent(),provinceScope,'navigation preserves province scope');
+   assert.equal(await page.locator('#resultCount').textContent(),provinceCount);
+   assert.equal(await page.locator('.station-card').count(),120,'navigation preserves loaded pages');
    await page.locator('.hn-research').click();
-   assert.equal(await page.locator('#scopeLabel').textContent(),'현재 지도 안');
+   await page.waitForFunction(()=>document.querySelector('#scopeLabel').textContent==='현재 지도 안');
+   assert.equal(await page.locator('#regionSelect').inputValue(),'11','area search keeps the province filter');
+   const asNumber=s=>Number(s.replaceAll(',',''));
+   assert.ok(asNumber(await page.locator('#resultCount').textContent())<=asNumber(provinceCount));
    assert.equal(await page.locator('#searchThisArea').count(),0);
    assert.ok(await page.locator('.station-card:not(.selected)').count()<=60,'viewport search resets pagination');
    assert.equal(adRequests.length,0);assert.deepEqual(errors,[]);

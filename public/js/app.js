@@ -156,18 +156,20 @@ function searchVisibleArea() {
   const bounds = map?.getBounds();
   if (!bounds) return;
   cancelMapSearch();
-  return mapBoundsChanged(bounds, {source:'user'});
+  return mapBoundsChanged(bounds, {source:'user', explicit:true});
 }
 
-async function mapBoundsChanged(bounds, {source} = {}) {
+async function mapBoundsChanged(bounds, {source, explicit=false} = {}) {
   state.bounds = bounds;
   if (source !== 'user' || !state.manifest || workspace?.ui.root.dataset.workspace === 'saved') return;
   cancelFilterFit();
   state.navigationRevision++;
   initialRegionPending = false;
   cancelSelectedListReveal();
-  // Explicit provinces and national search keep their scope while navigating.
-  if (!usesViewport(state.region)) return;
+  // Navigation alone preserves the chosen province or nationwide query.
+  // The research button narrows that same collection to the visible area.
+  if (!usesViewport(state.region, userArea || explicit)) return;
+  if (explicit) state.listLimit = 60;
   userArea = true;
   // A different viewport may have no confirmed stations. Coalesce gestures
   // and respect the last request's cooldown, including upstream failures.
@@ -175,6 +177,8 @@ async function mapBoundsChanged(bounds, {source} = {}) {
   appliedBounds = bounds;
   state.center = map?.getCenter() || state.center;
   state.sharedId = null;
+  // Already loaded national and provincial records can be filtered locally.
+  if (state.region !== 'auto' && !state.loading) { render(); return; }
   await loadRegions();
 }
 
@@ -357,7 +361,7 @@ nearbyButton.hidden = true;
 nearbyButton.onclick = () => void lookupNearby(true);
 
 function scopedRows(stations) {
-  return usesViewport(state.region) && appliedBounds
+  return usesViewport(state.region,userArea) && appliedBounds
     ? stations.filter(station => insideMapBounds(station, appliedBounds))
     : stations;
 }
