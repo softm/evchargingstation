@@ -5,8 +5,8 @@ import {createHash} from 'node:crypto'
 const base=new URL('../public/vendor/hannun-map/',import.meta.url)
 test('map runtime lock and filter styles',()=>{
  const lock=JSON.parse(readFileSync(new URL('lock.json',base)))
- assert.equal(lock.commit,'d186a048180e5279a903ebe645a22d1d0b19cbf3')
- assert.equal(lock.version,'0.4.52')
+ assert.equal(lock.commit,'a947aa96f022066a6cf81e9b66adf5e26a37a25c')
+ assert.equal(lock.version,'0.4.53')
  assert.equal(lock.files['link-actions.mjs'],'04d166bc1adc1f8f1d554c39154720bb8afebf405f03bab1475c5e07f07b53cc')
  for(const [name,digest] of Object.entries(lock.files)){
    assert.equal(createHash('sha256').update(readFileSync(new URL(name,base))).digest('hex'),digest,name)
