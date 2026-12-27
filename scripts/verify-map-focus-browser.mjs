@@ -39,7 +39,14 @@ try{
       await page.locator('.hn-float button').first().waitFor();
       const provider=await page.locator('#map').getAttribute('data-map-provider');
       if(provider==='naver'){
-        const typeButton=page.locator('.hn-filterrow [data-action=layers]');
+        const typeButton=page.locator('.service-ui [data-action=layers]');
+        assert.equal(await typeButton.count(),1);
+        assert.ok(await typeButton.evaluate(button=>{
+          const r=button.getBoundingClientRect();
+          const share=document.querySelector('.service-ui [data-action=share]')?.getBoundingClientRect();
+          return share && r.top>=share.bottom && r.right<=innerWidth && r.bottom<=innerHeight &&
+            button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }),'지도 유형은 공유 아래에 표시되고 직접 누를 수 있어야 합니다');
         await typeButton.click();
         assert.equal(await typeButton.getAttribute('aria-pressed'),'true');
         await typeButton.click();
