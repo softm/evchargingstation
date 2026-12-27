@@ -39,7 +39,7 @@ function render(manifest, build, fees, attempt, health) {
     ['최근 원본 수집 시도', `${time(attempt?.attemptedAt)} · ${attemptLabel}`],
     ['화면 자동 확인', '1분마다 게시된 자료 확인 · 원본 수집 실행과 별개'],
     ['충전소 직접 상태 조회 서버', health?.ready ? '연결 · 선택한 충전소 직접 조회 가능' : health?.code === 'UNCONFIGURED' ? '서버 배포됨 · API 인증키 연결 필요' : health?.code === 'URL_UNCONFIGURED' ? '서버 주소 미등록' : health?.code === 'DAILY_LIMIT' ? 'API 일일 조회 한도 초과' : '직접 조회 불가 · 기존 게시 자료 유지'],
-    ['직접 조회 방식', '상세 화면에서 1분마다 확인 · 같은 충전소 원본 응답은 최대 2분간 공유'],
+    ['직접 조회 방식', '전국 상태 지연 시 지도 중심에서 가까운 미확인 충전소를 5분 간격으로 최대 3곳씩 조회합니다. 상세 화면에서는 1분마다 확인하며 같은 충전소의 응답을 최대 2분간 공유합니다.'],
     ['직접 조회 최근 시도', health?.lastAttempt ? `${time(health.lastAttempt.attemptedAt)} · ${health.lastAttempt.status === 'success' ? `성공 · ${health.lastAttempt.chargerCount}기` : `실패 · ${health.lastAttempt.code || 'UNKNOWN'}`}` : '조회 기록 없음 · 서버 연결만으로 상태 확인 성공을 뜻하지 않음'],
     ['직접 조회 마지막 성공', time(health?.lastSuccess?.observedAt)],
     ['전국 검색 자료', manifest.searchIndex ? `${number(manifest.searchIndex.stationCount)}곳 · ${number(manifest.searchIndex.chargerCount)}기 · JSON.gz ${bytes(manifest.searchIndex.publishedBytes)}` : '아직 게시되지 않음'],
