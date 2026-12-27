@@ -1,6 +1,9 @@
 # 충전한눈 전국 데이터 수집·갱신 운영 기준
 
-최종 수정: 2026-10-20. 실시간 집계값은 [운영 매니페스트](https://softm.github.io/evchargingstation/data/manifest.json)를 기준으로 확인합니다.
+> 운영 경로 변경 · 2026-12-28 KST
+> [Worker 저장소의 수집 작업](https://github.com/softm/evchargingstation-worker/actions/workflows/collect-and-deploy.yml)이 전국 원본, 검색 인덱스, 요금, 256개 등록부를 [전용 데이터 주소](https://softm.github.io/evchargingstation-worker/data/manifest.json)에 게시한다. 웹의 deploy-web.yml은 UI와 SEO만 게시한다. 이전 웹 수집 경로와 실행 이력은 과거 운영 기록이다.
+
+최종 수정: 2026-10-20. 실시간 집계값은 [운영 매니페스트](https://softm.github.io/evchargingstation-worker/data/manifest.json)를 기준으로 확인합니다.
 
 ## 1. 수집 대상
 
@@ -36,7 +39,7 @@ dist/data/releases/<release-id>/regions/11.json.gz
 
 ## 3. GitHub Actions 스케줄
 
-[단일 수집·배포 워크플로](https://github.com/softm/evchargingstation/actions/workflows/collect-and-deploy.yml)를 사용합니다.
+[단일 수집·배포 워크플로](https://github.com/softm/evchargingstation-worker/actions/workflows/collect-and-deploy.yml)를 사용합니다.
 
 | 작업 | 기준 | 처리 |
 | --- | --- | --- |

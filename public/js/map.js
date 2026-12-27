@@ -49,6 +49,7 @@ export function escapeHtml(value) {
 }
 
 /** SOFTM-EV-VIEWPORT START 날짜:20261019 : 선택 이후 늦은 idle·크기 변경이 목록과 번호를 다시 바꾸지 않도록 실제 탐색 요청만 소비 */
+export const usesViewport = region => region === 'auto';
 export function createViewportGate() {
   let expectedZoom;
   let preserved = false;
@@ -610,6 +611,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
   }, true);
   listen(canvas, 'wheel', () => { userChange(); settled(); }, { capture: true, passive: true });
   listen(canvas, 'touchstart', event => { if (event.touches.length > 1) userChange(); }, { capture: true, passive: true });
+  listen(canvas, 'touchend', () => { if (!gate.isPreserved()) settled(); }, { capture: true, passive: true });
   listen(canvas, 'dblclick', event => { if (!event.target.closest('.ev-map-pin')) userChange(); }, true);
   listen(canvas, 'keydown', event => {
     if (event.target.closest('.ev-map-pin')) return;
