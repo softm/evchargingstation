@@ -174,3 +174,32 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
  .hn-sidebar-controls .ev-legends>summary{padding:7px 5px}
  .hn-sidebar-controls .ev-legends :is(.power-legend,.map-legend){white-space:normal;gap:6px 10px;line-height:1.5}
 }
+
+/* Use the width of the detail pane, including the narrow desktop sidebar. */
+.service-ui #detailContent{container-type:inline-size;overflow-wrap:anywhere}
+.service-ui #detailContent .detail-top{padding:12px 14px 8px}
+.service-ui #detailContent .detail-address{margin:0;line-height:1.5}
+.service-ui #detailContent .detail-actions{grid-template-columns:minmax(0,1fr) minmax(105px,38%);margin-top:6px}
+.service-ui #detailContent [data-action=detail-favorite] span{font-size:18px;line-height:1}
+.service-ui #detailContent [data-action=detail-favorite][aria-pressed=true]{background:#e5f6ef;color:#005845;border-color:#70b39c}
+.service-ui #detailContent .detail-section{padding:14px}
+.service-ui #detailContent .detail-section h3{margin:0 0 8px}
+.service-ui #detailContent .ev-overview{padding-top:6px}
+.service-ui #detailContent .detail-status-lead{padding:10px 12px;gap:3px}
+.service-ui #detailContent .detail-status-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.service-ui #detailContent .detail-status{padding:8px 2px;white-space:normal;word-break:keep-all;gap:3px}
+.service-ui #detailContent .detail-status span{font-size:12px;white-space:normal}
+.service-ui #detailContent .detail-status strong{font-size:21px}
+.service-ui #detailContent .detail-status-update{display:flex;flex-wrap:wrap;align-items:center;gap:8px;line-height:1.5}
+.service-ui #detailContent .detail-status-update p{flex:1 1 145px;margin:0}
+.service-ui #detailContent .detail-status-update button{width:auto;min-height:44px;flex:1 1 120px;white-space:normal}
+.service-ui #detailContent .ev-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 12px 12px}
+.service-ui #detailContent .ev-jumps button{border:1px solid #b6d6cc;background:#eef8f4;color:#064f42;font:inherit;font-size:13px;font-weight:700;word-break:keep-all;padding:6px 3px;border-radius:10px;min-height:44px;cursor:pointer}
+.service-ui #detailContent .ev-jumps button:hover{background:#daf1e9}
+.service-ui #detailContent .detail-section:focus-visible{outline:2px solid #00735c;outline-offset:-3px}
+.service-ui #detailContent .charger-detail{margin-top:10px;padding:12px}
+.service-ui #detailContent .charger-detail-heading{flex-wrap:wrap;gap:6px}
+@container (max-width:340px){
+ .service-ui #detailContent .detail-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .service-ui #detailContent .detail-status{flex-direction:row;justify-content:space-evenly;align-items:center}
+}
