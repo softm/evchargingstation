@@ -18,6 +18,7 @@ import { mountListAds } from './ad-list.js';
 import { mountBottomAd } from './ad-bottom.js';
 import { mountWelcome } from './ad-welcome.js';
 import { DataClient, selectViewportRegions } from './data.js';
+import {GroupStatus,candidates,applyGroup} from './group-status.js';
 import { LiveStatusClient } from './live-status.js';
 import { DEFAULT_FILTERS, SPEEDS, chargerState, chargerSpeed, operatorKey, isOpen24, summarizeStation, filterStations, typeInfo, distanceKm, hasCoordinates, insideMapBounds, safePhone, sourceUrl } from './domain.js';
 import { compareStations, nearbyAlternatives, estimateChargingCost } from './discovery.js';
@@ -33,6 +34,37 @@ const config = window.EV_CONFIG || {};
 const client = new DataClient(config);
 const demo = params.get('demo') === '1';
 const liveStatus = new LiveStatusClient(demo ? {} : config);
+const groupStatus=new GroupStatus(!demo && (config.groupStatusEnabled===true || params.get('status-preview')==='1') ? liveStatus.base : null);
+let lastScope='',groupTimer;
+function stopGroups(){
+  clearTimeout(groupTimer);
+  lastScope='';
+  groupStatus.cancel();
+}
+function queueGroups(saved){
+  if(!groupStatus.base)return;
+  if(document.hidden||state.loading||!state.manifest){stopGroups();return}
+  const scope=JSON.stringify([state.navigationRevision,state.loadEpoch,state.filters,state.listLimit,
+    state.selectedId,state.region,saved,saved?state.visible.map(s=>s.id):null]);
+  if(scope===lastScope)return;
+  stopGroups();
+  lastScope=scope;
+  groupTimer=setTimeout(async()=>{
+    if(scope!==lastScope||document.hidden)return;
+    const targets=candidates(scopedRows(allStations()),state,map?.getBounds(),saved);
+    const updated=await groupStatus.refresh(targets);
+    if(scope!==lastScope||document.hidden)return;
+    if(updated||groupStatus.error){
+      render();
+      const selected=currentStation();
+      if(selected&&$('stationDialog').open&&!selected.summaryOnly)renderDetails(selected);
+    }
+  },180);
+}
+function mergedStation(station,region){
+  const direct=liveStatus.apply(station,region);
+  return applyGroup(direct,groupStatus.entries.get(station.id),region);
+}
 const adManager = createAdManager({ config: window.EV_AD_CONFIG,
   preview: params.get('ad-preview') === '1', demo, win: window, doc: document, location });
 const listAds = mountListAds({root:$('listContent'),manager:adManager});
@@ -167,7 +199,7 @@ async function mapBoundsChanged(bounds, {source} = {}) {
   initialRegionPending = false;
   cancelSelectedListReveal();
   // Explicit provinces and national search keep their scope while navigating.
-  if (!usesViewport(state.region)) return;
+  if (!usesViewport(state.region)) { queueGroups(false); return; }
   userArea = true;
   // A different viewport may have no confirmed stations. Coalesce gestures
   // and respect the last request's cooldown, including upstream failures.
@@ -219,11 +251,11 @@ const threshold = () => Number(state.manifest?.freshnessThresholdSeconds || conf
 const stationRegion = station => state.detail?.station.id === station.id ? state.detail.region : state.regions.get(String(station.regionCode));
 const allStations = () => {
   const stations = state.region === 'all' ? state.national?.stations || [] : state.activeCodes.flatMap(code => state.regions.get(code)?.stations || []);
-  return liveStatus.entries.size ? stations.map(station=>liveStatus.apply(station,stationRegion(station))) : stations;
+  return liveStatus.entries.size || groupStatus.entries.size ? stations.map(station=>mergedStation(station,stationRegion(station))) : stations;
 };
 const currentStation = () => {
   const candidate = allStations().find(station => String(station.id) === state.selectedId);
-  return candidate?.summaryOnly && state.detail?.station.id === state.selectedId ? liveStatus.apply(state.detail.station,state.detail.region) : candidate;
+  return candidate?.summaryOnly && state.detail?.station.id === state.selectedId ? mergedStation(state.detail.station,state.detail.region) : candidate;
 };
 
 async function refreshSelectedStatus() {
@@ -375,7 +407,7 @@ function updateNearby(saved,now) {
   nearbyButton.disabled = nearbyBusy || state.loading;
   nearbyButton.textContent = nearbyBusy ? '가까운 충전소 상태 확인 중…' :
     nearbyMessage || '상태 갱신 지연 · 가까운 3곳까지 확인';
-  if (lookupAllowed() && !nearbyBusy)
+  if (lookupAllowed() && !nearbyBusy && (!groupStatus.base || groupStatus.error))
     nearbyTimer = setTimeout(()=>void lookupNearby(false),Math.max(800, nextAutomatic - now));
 }
 async function lookupNearby(manual) {
@@ -449,11 +481,13 @@ function render() {
   workspace?.sync(shown,$('stationDialog').open?state.selectedId:null);
   syncAds();
   // Selection handlers reveal once. Periodic renders preserve manual scrolling.
+  queueGroups(saved);
   const warningCodes = new Set((state.manifest?.warnings || []).map(item => item.code));
   const knownWarnings = new Set(['NOT_CONFIGURED', 'UNCONFIGURED', 'INITIALIZING', 'INVALID_COORDINATES']);
   const collectionFailed = [...warningCodes].some(code => !knownWarnings.has(code));
   const warnings = [locationFailure, warningCodes.has('INITIALIZING') && stations.length ? '최신 충전소 정보를 수집하고 있습니다.' : '', warningCodes.has('INVALID_COORDINATES') ? '위치 정보가 없는 충전소는 목록에서 확인할 수 있습니다.' : '', collectionFailed ? '데이터 갱신이 지연되고 있습니다. 마지막으로 확인된 정보와 확인 시각을 확인해 주세요.' : ''].filter(Boolean);
-  const issue = [state.partialError, state.error && stations.length ? `${state.error} 마지막으로 확인한 정보를 표시합니다.` : '', ...warnings].filter(Boolean).join(' ');
+  const groupWarning=groupStatus.base&&groupStatus.error?'그룹 상태 연결 지연 · 충전기별 마지막 확인 정보를 표시합니다.':'';
+  const issue = [groupWarning,state.partialError, state.error && stations.length ? `${state.error} 마지막으로 확인한 정보를 표시합니다.` : '', ...warnings].filter(Boolean).join(' ');
   $('resultNoticeSummary').textContent = state.partialError ? '일부 데이터 확인 필요 · 자세히' : locationFailure ? '위치 확인 안내 · 자세히' : '데이터 갱신 안내 · 자세히';
   $('resultNoticeDetail').textContent = issue;
   $('resultNotice').hidden = !issue;
@@ -467,6 +501,11 @@ function render() {
   $('mapEmpty').hidden = true;
   const freshest = [...state.regions.values()].filter(region => state.activeCodes.includes(String(region.regionCode))).map(region => region.statusCoverageAt || region.generatedAt).filter(Boolean).sort().at(-1);
   $('freshnessLine').querySelector('span').textContent = demo ? '가상 예시 · 실제 충전 상태가 아닙니다' : state.manifest?.mode === 'unconfigured' ? '연결 후 충전기별 확인 시각을 표시합니다' : freshest ? `지역 데이터 ${relativeTime(freshest)} · 상태는 충전기별 확인` : '충전 상태 확인 시각을 함께 표시합니다';
+  const confirmedCount=groupStatus.base&&groupStatus.coverage&&!groupStatus.error&&now-Date.parse(groupStatus.coverage)<=600000
+    ? state.visible.filter(s=>s.chargers.some(c=>c.statusCoverageAt===groupStatus.coverage)).length : 0;
+  if(confirmedCount){
+    $('freshnessLine').querySelector('span').textContent='검색 결과 중 '+confirmedCount+'곳 변경분 '+relativeTime(groupStatus.coverage)+' · 나머지는 개별 시각 확인';
+  }
   updateControls();
 
   setMode();
@@ -720,7 +759,7 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
   preserveSelectedView = preserveView;
   render();
   if (hasCoordinates(station) && !preserveView) map?.focus(station, { zoom: origin === 'scroll' ? map?.getZoom?.() || 14 : Math.max(16, map?.getZoom?.() || 16) });
-  renderDetails(station);
+  renderDetails(currentStation() || station);
   // Nonmodal panel preserves an interactive, unblurred map and list.
   if (!$('stationDialog').open) $('stationDialog').show();
   workspace?.open(id);
@@ -1036,7 +1075,7 @@ function bindEvents() {
       }
     } finally { $('locateButton').disabled = false;  }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !demo) { void refreshSelectedStatus(); refresh(); } });
+  document.addEventListener('visibilitychange', () => { if(document.hidden)stopGroups(); if (!document.hidden && !demo) { void refreshSelectedStatus(); refresh(); } });
   window.addEventListener('storage', event => { if (event.key === favoriteKey) { state.favorites = readFavorites(); render(); } });
 }
 
@@ -1128,5 +1167,5 @@ function startPolling() {
 }
 startPolling();
 welcomeAd.start();
-window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
+window.addEventListener('pagehide', event => { stopGroups(); clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });

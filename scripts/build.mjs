@@ -19,6 +19,7 @@ await versionAssets(output, process.env.GITHUB_SHA || 'local');
 const context = { window: {} };
 vm.runInNewContext(await readFile(path.join(root, 'public/config.js'), 'utf8'), context);
 const config = { ...context.window.EV_CONFIG };
+config.groupStatusEnabled = process.env.PUBLIC_EV_GROUP_READS === "true";
 const variables = { PUBLIC_NAVER_MAP_CLIENT_ID: 'naverMapClientId', PUBLIC_EV_API_BASE_URL: 'apiBaseUrl', PUBLIC_EV_DATA_BASE_URL: 'dataBaseUrl', PUBLIC_EV_STATUS_API_BASE_URL:'statusApiBaseUrl' };
 for (const [key, field] of Object.entries(variables)) {
   // Blank Actions variables must preserve source defaults. Use DISABLE_NAVER_MAP=true to disable explicitly.
