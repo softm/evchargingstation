@@ -1,6 +1,6 @@
 {
-  "version": "0.4.54",
-  "commit": "4c65a3008b9837f5c2845bf4677b5be013ee3556",
+  "version": "0.4.55",
+  "commit": "e7b0c09e50468803b58417acbd7f4f3a076c7177",
   "adapterCommit": "56bb9548f167fdb4af7efb72837d875e696f8f4d",
   "files": {
     "location.mjs": "9d623c4e091b76ff9527f25829a1235d98ec8f35b5b95808bc830371216ae51a",
@@ -32,6 +32,7 @@
     "navigation.mjs": "e33dc126aa57664cc4a8e31160a619e495eb39bee3cadcf498a9b061a42bd943",
     "collection-share.mjs": "279fcd4736ace5401f8641bc4e0a47c7d87b13ee68cdc37cb6bb4e22166b24ec",
     "link-actions.mjs": "04d166bc1adc1f8f1d554c39154720bb8afebf405f03bab1475c5e07f07b53cc",
-    "explore.mjs": "7ff104306c2978d7e82677db29ecac7341e6b64e7d7ad335e811b703eafab4d5"
+    "explore.mjs": "7ff104306c2978d7e82677db29ecac7341e6b64e7d7ad335e811b703eafab4d5",
+    "location-help.mjs": "9907bcafa354b87df18220ec8c478eee0397c0569dee7a3994e5d7e0bdcbc037"
   }
 }
