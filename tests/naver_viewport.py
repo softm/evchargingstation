@@ -143,7 +143,9 @@ def check_group_poll(browser,width):
             return r.continue_()
         return r.abort()
     page.route('**/*',route)
-    page.goto('https://localhost:4187/?status-preview=1&lat=37.5696913&lng=126.9803037&z=15',wait_until='domcontentloaded')
+    with page.expect_response(lambda r:'/api/status/batch?' in r.url,timeout=40000) as initial:
+        page.goto('https://localhost:4187/?status-preview=1&lat=37.5696913&lng=126.9803037&z=15',wait_until='domcontentloaded')
+    assert initial.value.status==200 and initial.value.json()['statusCoverageAt']==first
     pin=page.locator('#map[data-map-provider=naver] .ev-map-pin[data-station-id=ST601273]')
     card=page.locator('.station-card[data-station-id=ST601273] .availability')
     expect(pin).to_have_attribute('aria-label',re.compile('1기 충전 대기'),timeout=30000)

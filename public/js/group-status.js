@@ -62,7 +62,7 @@ export function applyGroup(station,entry,region){
 }
 
 export class GroupStatus {
-  constructor(base,{fetcher=fetch,now=Date.now}={}){
+  constructor(base,{fetcher=(url,init)=>fetch(url,init),now=Date.now}={}){
     this.base=base;this.fetcher=fetcher;this.now=now;
     this.entries=new Map();this.epoch=0;this.retry=0;
   }
