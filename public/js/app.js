@@ -56,6 +56,8 @@ const resultFit = createResultFit($('map'), ({center,zoom}) => {
 }, {minZoom:6});
 let fitRevision;
 function requestFilterFit() {
+  userArea = false;
+  cancelMapSearch();
   resultFit.cancel();
   fitRevision = state.navigationRevision;
 }
@@ -65,11 +67,11 @@ function cancelFilterFit() {
 }
 let preserveSelectedView = false;
 let toastTimer;
-let boundsTimer;
+
 let inputTimer;
 let refreshTimer;
 let demoRegion;
-let mapSearchPending = false;
+let userArea = false;
 let selectedListFrame = 0;
 let selectionOrigin = 'list';
 let listScrollSelection;
@@ -149,67 +151,23 @@ async function initialGeolocation() {
 }
 
 
-function updateMapSearchButton() {
-  const button = $('searchThisArea');
-  if (!button) return;
-  button.hidden = !mapSearchPending;
-  button.disabled = state.loading;
-}
+function cancelMapSearch() { map?.cancelAreaSearch?.(); }
 
-function cancelMapSearch() {
-  clearTimeout(boundsTimer);
-  mapSearchPending = false;
-  updateMapSearchButton();
-}
-
-async function searchCurrentMap() {
-  clearTimeout(boundsTimer);
-  mapSearchPending = false;
-  updateMapSearchButton();
-  if (!state.manifest || !state.bounds) return;
-  appliedBounds = state.bounds;
+async function mapBoundsChanged(bounds, {source} = {}) {
+  state.bounds = bounds;
+  if (source !== 'user' || !state.manifest || workspace?.ui.root.dataset.workspace === 'saved') return;
+  cancelFilterFit();
+  state.navigationRevision++;
+  initialRegionPending = false;
+  cancelSelectedListReveal();
+  userArea = true;
+  appliedBounds = bounds;
   state.center = map?.getCenter() || state.center;
-  state.region = 'auto';
-  automaticNational = false;
-  $('regionSelect').value = 'auto';
   state.sharedId = null;
   state.listLimit = 60;
-  updateMapSearchButton();
-  // A new viewport may arrive while a shard is loading. loadEpoch prevents an
-  // older response from replacing it; cached shards still need a fresh render.
-  await loadRegions();
-  if(workspace)workspace.scroller.scrollTop=0;
-}
-
-function mapBoundsChanged(bounds, { source = 'user' } = {}) {
-  if (source === 'user') cancelFilterFit();
-  state.bounds = bounds;
-  // A nationwide search must survive panning or focusing a distant result.
-  // The explicit area-search button can return to the current viewport.
-  if (state.region === 'all') {
-    state.center = map?.getCenter() || state.center;
-    if (source === 'user') { mapSearchPending = true; render(); updateMapSearchButton(); }
-    return;
-  }
-  // Region selections and station focus move the map internally. Retain their
-  // list until the user actually explores the map; resize follows auto mode.
-  if (source !== 'user' && (state.region !== 'auto' || state.selectedId || state.sharedId)) return;
-  if (source === 'user') {
-    state.navigationRevision++;
-    initialRegionPending = false;
-    cancelSelectedListReveal();
-  }
-  appliedBounds = bounds;
-  state.center = map?.getCenter() || { lat: (bounds.south + bounds.north) / 2, lng: (bounds.west + bounds.east) / 2 };
-  state.region = 'auto';
-  $('regionSelect').value = 'auto';
-  state.sharedId = null;
-  mapSearchPending = true;
-  updateMapSearchButton();
-  clearTimeout(boundsTimer);
-  // Keep the explicit viewport-search action visible until the user chooses it.
-  // This prevents a pan from immediately replacing the current results and
-  // avoids the button flashing briefly before an automatic refresh hides it.
+  if (state.region === 'auto') await loadRegions();
+  else render();
+  if (workspace) workspace.scroller.scrollTop = 0;
 }
 
 function readFavorites() {
@@ -316,6 +274,7 @@ function setMode() {
 }
 
 function scopeLabel() {
+  if (userArea) return '현재 지도 안';
   const names = (state.manifest?.regions || []).filter(entry => state.activeCodes.includes(String(entry.code))).map(entry => entry.name);
   if (demo) return `${state.region === 'all' ? '전체 예시' : '지도 화면 안'} · 화면 체험용 가상 충전소`;
   if (state.region === 'all') return `${state.loading ? '전국 검색 자료 불러오는 중' : '전국 전체 · 지도 범위와 무관'}${state.filters.favorites ? ' · 저장한 곳' : ''}`;
@@ -383,7 +342,7 @@ function render() {
   const stations = allStations();
   // Screen-wide province snapshots can contain tens of thousands of records.
   // Narrow to the applied viewport before per-charger summarization and sorting.
-  const scopedStations = state.region === 'auto' && appliedBounds
+  const scopedStations = (userArea || state.region === 'auto') && appliedBounds
     ? stations.filter(station => insideMapBounds(station, appliedBounds))
     : stations;
   fillOperators(scopedStations);
@@ -439,7 +398,7 @@ function render() {
   const freshest = [...state.regions.values()].filter(region => state.activeCodes.includes(String(region.regionCode))).map(region => region.statusCoverageAt || region.generatedAt).filter(Boolean).sort().at(-1);
   $('freshnessLine').querySelector('span').textContent = demo ? '가상 예시 · 실제 충전 상태가 아닙니다' : state.manifest?.mode === 'unconfigured' ? '연결 후 충전기별 확인 시각을 표시합니다' : freshest ? `지역 데이터 ${relativeTime(freshest)} · 상태는 충전기별 확인` : '충전 상태 확인 시각을 함께 표시합니다';
   updateControls();
-  updateMapSearchButton();
+
   setMode();
   map?.setStations(state.visible, { selectedId: state.selectedId, summaries: state.summaries });
 }
@@ -883,7 +842,7 @@ async function initializeMap() {
     appliedBounds = initialVisibleBounds(requestedCenter, map.getBounds(), initialLocation ? DEFAULT_BROWSE_ZOOM : map.getZoom());
     state.bounds = appliedBounds;
     state.center = requestedCenter;
-    mapSearchPending = false;
+    userArea = false;
     render();
   } catch (error) { $('mapMessage').textContent = '지도를 불러오지 못했습니다. 충전소 목록에서 정보를 확인할 수 있습니다.'; $('mapMessage').hidden = false; }
 }
@@ -922,11 +881,6 @@ function bindEvents() {
   $('resetFilters').addEventListener('click', resetFilters);
   $('refreshButton').addEventListener('click', refresh);
   $('mapRefreshButton').addEventListener('click', refresh);
-  $('searchThisArea').addEventListener('click', async () => {
-    if (state.loading || !state.bounds) return;
-    state.bounds = map?.getBounds?.() || state.bounds;
-    await searchCurrentMap();
-  });
   $('regionSelect').addEventListener('change', async event => {
     state.navigationRevision++;
     state.region = event.target.value; state.sharedId = null; state.listLimit = 60;
@@ -961,8 +915,8 @@ function bindEvents() {
         appliedBounds = initialVisibleBounds(target, null, Math.max(16, map?.getZoom?.() || 16));
         state.bounds = appliedBounds;
         state.center = {lat:target.lat,lng:target.lng};
-        mapSearchPending = false;
-        updateMapSearchButton();
+        userArea = false;
+
       }
       selectStation(button.dataset.id);
       $('stationDialog').scrollTop = 0;
@@ -995,13 +949,13 @@ function bindEvents() {
       appliedBounds = initialVisibleBounds(point, map?.getBounds(), map?.getZoom());
       state.bounds = appliedBounds;
       state.listLimit = 60;
-      mapSearchPending = false;
+      userArea = false;
       locationFailure = '';
       await loadRegions();
       toast('내 위치 주변 충전소를 조회했습니다.');
     } catch (error) {
       if (revision === state.navigationRevision) toast(error.message);
-    } finally { $('locateButton').disabled = false; updateMapSearchButton(); }
+    } finally { $('locateButton').disabled = false;  }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !demo) { void refreshSelectedStatus(); refresh(); } });
   window.addEventListener('storage', event => { if (event.key === favoriteKey) { state.favorites = readFavorites(); render(); } });
@@ -1053,7 +1007,7 @@ workspace=mountWorkspace({
   controls:{
     fit:()=>{map?.setCenter({lat:36.2,lng:127.8},7);$('regionSelect').value='all';$('regionSelect').dispatchEvent(new Event('change'))},
     share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href}),
-    plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:searchCurrentMap,layers:api=>{
+    plus:()=>document.querySelector('[data-map-zoom="1"]')?.click(),minus:()=>document.querySelector('[data-map-zoom="-1"]')?.click(),locate:()=>$('locateButton').click(),research:false,layers:api=>{
       map?.toggleMapType?.();
       api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
     }},
@@ -1094,5 +1048,5 @@ function startPolling() {
 }
 startPolling();
 welcomeAd.start();
-window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(boundsTimer); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
+window.addEventListener('pagehide', event => { clearInterval(refreshTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });
