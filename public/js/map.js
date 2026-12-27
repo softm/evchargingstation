@@ -49,7 +49,7 @@ export function escapeHtml(value) {
 }
 
 /** SOFTM-EV-VIEWPORT START 날짜:20261019 : 선택 이후 늦은 idle·크기 변경이 목록과 번호를 다시 바꾸지 않도록 실제 탐색 요청만 소비 */
-export const usesViewport = region => region === 'auto';
+export const usesViewport = (region, areaRequested = false) => region === 'auto' || areaRequested;
 export function createViewportGate() {
   let expectedZoom;
   let preserved = false;

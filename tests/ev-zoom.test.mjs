@@ -68,3 +68,13 @@ test('the common viewport controller commits only the last settled gesture',asyn
   [...queue.values()][0]();
   assert.deepEqual(results,[14]);
 });
+
+test('research can narrow an explicit region, and returning to the original filter clears the area',async()=>{
+  const {usesViewport}=await import('../public/js/map.js');
+  for(const scope of ['11','41','all']){
+    assert.equal(usesViewport(scope,false),false);
+    assert.equal(usesViewport(scope,true),true);
+    assert.equal(usesViewport(scope),false);
+  }
+  assert.equal(usesViewport('auto',false),true);
+});
