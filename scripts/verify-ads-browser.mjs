@@ -105,7 +105,11 @@ try {
    const mapBox=await page.locator('#map').boundingBox();
    await page.mouse.move(mapBox.x+mapBox.width*0.6,mapBox.y+mapBox.height*0.6);await page.mouse.down();
    await page.mouse.move(mapBox.x+mapBox.width*0.6+40,mapBox.y+mapBox.height*0.6+25,{steps:8});await page.mouse.up();
-   await page.waitForFunction(()=>document.querySelector('#regionSelect').value==='auto');
+   await page.waitForFunction(()=>document.querySelector('#scopeLabel').textContent==='현재 지도 안');
+   assert.equal(await page.locator('#regionSelect').inputValue(),'11','preserve the selected region while narrowing to the viewport');
+   assert.equal(await page.locator('.hn-research').isVisible(),false);
+   assert.equal(await page.locator('#searchThisArea').count(),0);
+   assert.ok(await page.locator('.station-card:not(.selected)').count()<=60,'viewport search resets pagination');
    assert.equal(adRequests.length,0);assert.deepEqual(errors,[]);
    results.push({viewport,pass:true,adRequests:0,checks:['6/12/18 slots','bottom default-open/reserve/collapse/session','welcome Escape/session','scroll selection and marker','marker click and detail','mobile map/list','empty results','more results','map zoom and drag','preview zero SDK']});
   } catch(error){await page.screenshot({path:resolve(out,`failure-${name}.png`)}).catch(()=>{});throw error;}
