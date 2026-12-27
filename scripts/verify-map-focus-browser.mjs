@@ -41,9 +41,11 @@ try{
       if(provider==='naver'){
         const typeButton=page.locator('.service-ui [data-action=layers]');
         assert.equal(await typeButton.count(),1);
+        // Markers attach while the startup cover is still capturing touches.
+        await typeButton.click({trial:true});
         assert.ok(await typeButton.evaluate(button=>{
           const r=button.getBoundingClientRect();
-          const share=document.querySelector('.service-ui [data-action=share]')?.getBoundingClientRect();
+          const share=document.querySelector('.service-ui .hn-share [data-action=share]')?.getBoundingClientRect();
           return share && r.top>=share.bottom && r.right<=innerWidth && r.bottom<=innerHeight &&
             button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         }),'지도 유형은 공유 아래에 표시되고 직접 누를 수 있어야 합니다');
