@@ -1,4 +1,4 @@
-const CACHE_NAME='hannun-pwa-shell-evchargingstation-auto057-viewport2-groups1';
+const CACHE_NAME='hannun-pwa-shell-evchargingstation-auto057-viewport3-groups2';
 const ROOT='./';
 const isRuntimeData=url=>url.pathname.includes('/data/')||url.pathname.includes('/api/')||url.pathname.includes('/auth/')||/\.(?:json|csv|gz|zip)(?:$|\?)/i.test(url.href);
 const sameOriginStatic=value=>{try{const url=new URL(value,self.location.href);return url.origin===self.location.origin&&!isRuntimeData(url);}catch{return false;}};

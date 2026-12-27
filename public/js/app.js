@@ -188,18 +188,20 @@ function searchVisibleArea() {
   const bounds = map?.getBounds();
   if (!bounds) return;
   cancelMapSearch();
-  return mapBoundsChanged(bounds, {source:'user'});
+  return mapBoundsChanged(bounds, {source:'user', explicit:true});
 }
 
-async function mapBoundsChanged(bounds, {source} = {}) {
+async function mapBoundsChanged(bounds, {source, explicit=false} = {}) {
   state.bounds = bounds;
   if (source !== 'user' || !state.manifest || workspace?.ui.root.dataset.workspace === 'saved') return;
   cancelFilterFit();
   state.navigationRevision++;
   initialRegionPending = false;
   cancelSelectedListReveal();
-  // Explicit provinces and national search keep their scope while navigating.
-  if (!usesViewport(state.region)) { queueGroups(false); return; }
+  // Navigation alone preserves the chosen province or nationwide query.
+  // The research button narrows that same collection to the visible area.
+  if (!usesViewport(state.region, userArea || explicit)) { queueGroups(false); return; }
+  if (explicit) state.listLimit = 60;
   userArea = true;
   // A different viewport may have no confirmed stations. Coalesce gestures
   // and respect the last request's cooldown, including upstream failures.
@@ -207,6 +209,8 @@ async function mapBoundsChanged(bounds, {source} = {}) {
   appliedBounds = bounds;
   state.center = map?.getCenter() || state.center;
   state.sharedId = null;
+  // Already loaded national and provincial records can be filtered locally.
+  if (state.region !== 'auto' && !state.loading) { render(); return; }
   await loadRegions();
 }
 
@@ -300,11 +304,12 @@ function updateControls() {
   }
 }
 
-function setMode() {
+function setMode(confirmedCount=0) {
   const mode = demo ? 'demo' : state.manifest?.mode || 'unconfigured';
   const coverage = Date.parse(state.manifest?.statusCoverageAt);
-  const delayed = !demo && state.manifest?.totalStations > 0 && (!Number.isFinite(coverage) || coverage > Date.now() + 60000 || Date.now() - coverage > threshold() * 1000);
+  const delayed = !confirmedCount && !demo && state.manifest?.totalStations > 0 && (!Number.isFinite(coverage) || coverage > Date.now() + 60000 || Date.now() - coverage > threshold() * 1000);
   const labels = { demo: '예시 데이터', live: delayed ? '상태 갱신 지연' : '상태 자동 갱신', snapshot: delayed ? '상태 갱신 지연' : '수집 시점 데이터', unconfigured: '데이터 연결 준비' };
+  if(confirmedCount)labels[mode]=confirmedCount===state.visible.length?'충전 상태 갱신':'일부 충전 상태 갱신';
   $('modeBadge').className = `mode-badge ${mode}${delayed ? ' delayed' : ''}`;
   $('modeBadge').innerHTML = `<span class="status-dot"></span><span class="mode-label">${esc(labels[mode] || '데이터 확인 필요')}</span>${icon('info')}`;
   $('modeBadge').setAttribute('aria-label', `${labels[mode] || '데이터 확인 필요'} · 수집 현황 및 확인 시각`);
@@ -389,7 +394,7 @@ nearbyButton.hidden = true;
 nearbyButton.onclick = () => void lookupNearby(true);
 
 function scopedRows(stations) {
-  return usesViewport(state.region) && appliedBounds
+  return usesViewport(state.region,userArea) && appliedBounds
     ? stations.filter(station => insideMapBounds(station, appliedBounds))
     : stations;
 }
@@ -501,14 +506,16 @@ function render() {
   $('mapEmpty').hidden = true;
   const freshest = [...state.regions.values()].filter(region => state.activeCodes.includes(String(region.regionCode))).map(region => region.statusCoverageAt || region.generatedAt).filter(Boolean).sort().at(-1);
   $('freshnessLine').querySelector('span').textContent = demo ? '가상 예시 · 실제 충전 상태가 아닙니다' : state.manifest?.mode === 'unconfigured' ? '연결 후 충전기별 확인 시각을 표시합니다' : freshest ? `지역 데이터 ${relativeTime(freshest)} · 상태는 충전기별 확인` : '충전 상태 확인 시각을 함께 표시합니다';
-  const confirmedCount=groupStatus.base&&groupStatus.coverage&&!groupStatus.error&&now-Date.parse(groupStatus.coverage)<=600000
-    ? state.visible.filter(s=>s.chargers.some(c=>c.statusCoverageAt===groupStatus.coverage)).length : 0;
+  const confirmedCount=groupStatus.base&&groupStatus.coverage&&!groupStatus.error&&now-Date.parse(groupStatus.coverage)<=threshold()*1000
+    ? state.visible.filter(s=>s.chargers.length&&s.chargers.every(c=>c.statusCoverageAt===groupStatus.coverage)).length : 0;
   if(confirmedCount){
-    $('freshnessLine').querySelector('span').textContent='검색 결과 중 '+confirmedCount+'곳 변경분 '+relativeTime(groupStatus.coverage)+' · 나머지는 개별 시각 확인';
+    const allConfirmed=confirmedCount===state.visible.length;
+    if(allConfirmed)nearbyButton.hidden=true;
+    $('freshnessLine').querySelector('span').textContent='검색 결과 중 '+confirmedCount+'곳 변경분 '+relativeTime(groupStatus.coverage)+(allConfirmed?'':' · 나머지는 개별 시각 확인');
   }
   updateControls();
 
-  setMode();
+  setMode(confirmedCount);
   map?.setStations(state.visible, { selectedId: state.selectedId, summaries: state.summaries });
 }
 
@@ -1161,11 +1168,22 @@ await initializeMap();
 await refresh();
 publicLists.receive(allStations());
 if (state.filters.query.trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
+// A collapsed mobile sheet can measure zero when the list is first mounted.
+// Recheck existing placements when the real scroll container gains width.
+let lastListWidth;
+const listSizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (width === lastListWidth) return;
+  lastListWidth = width;
+  if (width > 0) listAds.sync();
+}) : null;
+listSizeObserver?.observe(workspace.scroller);
+
 function startPolling() {
   clearInterval(refreshTimer);
   refreshTimer = setInterval(() => { if (document.hidden) return; if (!demo) { void refreshSelectedStatus(); refresh(); } else { render(); const station = currentStation(); if (station && $('stationDialog').open) renderDetails(station); } }, 60000);
 }
 startPolling();
 welcomeAd.start();
-window.addEventListener('pagehide', event => { stopGroups(); clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
+window.addEventListener('pagehide', event => { stopGroups(); clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listSizeObserver?.disconnect();listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });

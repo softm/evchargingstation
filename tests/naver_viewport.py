@@ -4,7 +4,7 @@ No account, location, ads, upstream charging API or production changes are neede
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from pathlib import Path
-import os, tempfile, threading, shutil, ssl
+import os, re, tempfile, threading, shutil, ssl
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
@@ -96,6 +96,73 @@ def check(browser,width):
     assert not errors,errors
     page.close()
 
+def check_group_poll(browser,width):
+    """Real Naver tiles, recorded state from two releases, no provider calls.
+    ST601273, from the 20261227T183405 and 20261227T193938 Pages artifacts.
+    The browser's normal 60 s timer runs. Only the archival wall clock is set.
+    """
+    from datetime import datetime
+    from time import monotonic
+    from playwright.sync_api import expect
+    page=browser.new_page(viewport={'width':width,'height':844},locale='ko-KR',
+                          service_workers='block',has_touch=width==390)
+    first='2026-12-27T18:33:24Z'
+    second='2026-12-27T19:39:00Z'
+    def clock(at):
+        page.clock.set_fixed_time(datetime.fromisoformat(at.replace('Z','+00:00')))
+    clock(first)
+    def chargers(latest):
+        observed='2026-12-27T19:38:58Z' if latest else '2026-12-27T18:33:16Z'
+        return [dict(id='01',status='2',statusChangedAt='2026-12-27T11:48:28Z',observedAt=observed),
+                dict(id='02',status='2' if latest else '3',observedAt=observed,
+                     statusChangedAt='2026-12-27T18:36:01Z' if latest else '2026-12-27T17:35:59Z')]
+    station=dict(id='ST601273',regionCode='11',lat=37.5696913,lng=126.9803037,name='SK서린빌딩',
+                 chargers=chargers(False))
+    data=dict(schemaVersion=1,mode='snapshot',statusCoverageAt=first,inventoryUpdatedAt=first)
+    calls=[]
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)[:120]))
+    def route(r):
+        u=urlparse(r.request.url)
+        if u.hostname=='localhost':
+            if u.path=='/data/manifest.json':
+                return r.fulfill(json=dict(data,totalStations=1,regions=[
+                    dict(code='11',name='서울',path='fixture.json',stationCount=1)]))
+            if u.path=='/data/fixture.json':
+                return r.fulfill(json=dict(data,regionCode='11',complete=True,stations=[station]))
+            return r.continue_()
+        if u.path=='/api/status/batch' and u.query=='ids=ST601273':
+            latest=bool(calls)
+            calls.append(monotonic())
+            return r.fulfill(headers={'Access-Control-Allow-Origin':'https://localhost:4187'},
+                json=dict(schemaVersion=1,kind='group-status',seq=0,
+                    generation='20261227T193938-5a11040c5e' if latest else '20261227T183405-c2ef857563',
+                    statusCoverageAt=second if latest else first,stations=[
+                        dict(stationId=station['id'],regionCode='11',chargers=chargers(latest))]))
+        if (u.hostname or '').endswith(('.naver.com','.naver.net','.pstatic.net','.navercloud.com')):
+            return r.continue_()
+        return r.abort()
+    page.route('**/*',route)
+    page.goto('https://localhost:4187/?status-preview=1&lat=37.5696913&lng=126.9803037&z=15',wait_until='domcontentloaded')
+    pin=page.locator('#map[data-map-provider=naver] .ev-map-pin[data-station-id=ST601273]')
+    card=page.locator('.station-card[data-station-id=ST601273] .availability')
+    expect(pin).to_have_attribute('aria-label',re.compile('1기 충전 대기'),timeout=30000)
+    expect(card).to_contain_text('1기 충전 대기')
+    page.wait_for_function('()=>document.querySelectorAll("#map img").length>0')
+    expect(page.locator('#availableToggle')).to_be_attached()
+    clock(second)
+    expect(pin).to_have_attribute('aria-label',re.compile('2기 충전 대기'),timeout=78000)
+    expect(card).to_contain_text('2기 충전 대기')
+    expect(page.locator('#mapSummary')).to_contain_text('충전 대기 2기')
+    expect(page.locator('#freshnessLine')).to_contain_text('1곳 변경분')
+    page.locator('.hn-segment [data-mode=list]').click()
+    expect(card).to_be_visible()
+    expect(card).to_contain_text('2기 충전 대기')
+    assert len(calls)==2 and 45< calls[1]-calls[0] <75,(width,calls)
+    assert not errors,errors
+    print('PASS recorded group poll',width,'ST601273 1->2 map/card/list seconds',round(calls[1]-calls[0],2),flush=True)
+    page.close()
+
 with tempfile.TemporaryDirectory() as root,sync_playwright() as playwright:
     shutil.copytree('dist',root,dirs_exist_ok=True)
     with (Path(root)/'js/app.js').open('a') as f:
@@ -110,6 +177,7 @@ with tempfile.TemporaryDirectory() as root,sync_playwright() as playwright:
     try:
         for width in (1360,390):
             check(browser,width)
+            check_group_poll(browser,width)
     finally:
         browser.close()
         server.shutdown()
