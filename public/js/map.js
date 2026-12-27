@@ -1,3 +1,4 @@
+import {createViewportResearch} from '../vendor/hannun-map/controller.mjs';
 /** SOFTM-EV-MAP START 날짜:20261019 : 돌봄한눈의 선택 위치 보존과 배치 계산을 두 실제 지도 제공자에 공통 적용 */
 import * as geometry from '../vendor/hannun-map/popup.mjs';
 import * as placement from '../vendor/hannun-map/placement.mjs';
@@ -384,7 +385,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
   let requestedView = { point: INITIAL_CENTER, zoom: DEFAULT_BROWSE_ZOOM };
   let locationPoint = null;
   let locationMarker = null;
-  let boundsTimer = 0;
+
   let drawTimer = 0;
   let densityMessage = '';
   let labelFrame = 0;
@@ -446,25 +447,30 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
   function settled() {
     if (destroyed) return;
     if (engine) host.dataset.markerScale = markerScale(engine.getZoom());
+    host.dataset.mapType = engine?.getMapType?.() === 'satellite' ? 'hybrid' : 'normal';
     queueLabels();
     clearTimeout(drawTimer);
     drawTimer = setTimeout(draw, 80);
-    clearTimeout(boundsTimer);
-    boundsTimer = setTimeout(() => {
+    areaSearch.drag();
+    areaSearch.idle();
+  }
+  const areaSearch = createViewportResearch({
+    delay: 400, enabled: () => !destroyed, prepare() {},
+    search() {
       if (!engine || destroyed || !canvas.clientWidth || !canvas.clientHeight) return;
       const bounds = engine.getBounds();
       if (bounds) {
         const source = gate.consumeChange();
         if (source) onBoundsChange(bounds, { source });
       }
-    }, 350);
-  }
+    }
+  });
 
   function userChange(source) {
     if (destroyed) return;
     cancelAnimationFrame(focusFrame);
     gate.userChange(source);
-    clearTimeout(boundsTimer);
+    areaSearch.cancel();
     clearTimeout(drawTimer);
   }
 
@@ -585,7 +591,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     setStations(stations, options = {}) { rows = Array.isArray(stations) ? stations : []; selection = options.selectedId ?? null; summaries = options.summaries || new Map(); draw(); },
     focus(station, { zoom = 15 } = {}) {
       if (!isCoordinate(station) || destroyed) return false;
-      clearTimeout(boundsTimer);
+      areaSearch.cancel();
       cancelAnimationFrame(focusFrame);
       gate.preserve();
       selection = station.id;
@@ -610,9 +616,11 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     getMapType() { return engine?.getMapType?.() || 'normal'; },
     toggleMapType() {
       const type = engine?.toggleMapType?.();
+      if(type)host.dataset.mapType=type==='satellite'?'hybrid':'normal';
       if (type) { queueLabels(); settled(); }
       return type || false;
     },
+    cancelAreaSearch() { areaSearch.cancel(); gate.preserve(); },
     setCenter(point, zoom, { preserveResults = false } = {}) {
       if (!isCoordinate(point) || destroyed) return false;
       userChange('programmatic');
@@ -637,7 +645,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     },
     destroy() {
       destroyed = true;
-      clearTimeout(boundsTimer);
+      areaSearch.cancel();
       clearTimeout(drawTimer);
       cancelAnimationFrame(labelFrame);
       cancelAnimationFrame(focusFrame);
