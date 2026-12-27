@@ -1,6 +1,8 @@
-# 전기차 상태 조회 Worker
-기존 GitHub Actions 정기 수집과 Pages 배포를 유지한다. 빌드는 검증된 전국 검색 자료에서 충전소별 지역·운영사와 상태만 추려 data/status-v1에 분할한다. Worker는 이 목록에 존재하는 충전소와 지역 조합만 환경공단에 요청한다. 공개 경로와 응답은 기존 /api/health, /api/status 계약을 따른다.
+# 충전소 상태 API 연동
 
-services/status-api에서 npm ci 후 wrangler deploy로 evchargingstation-status를 갱신한다. Cloudflare의 암호화된 DATA_GO_KR_SERVICE_KEY를 사용한다. 직접 조회 미설정 시 scheduled=true와 원래 수집 시각을 반환한다. 10분 경과 건은 웹 직접 조회 결과로 채택하지 않는다. API 장애 시 기존 상태를 유지한다. 성공 캐시는 최대 120초간 재사용한다. 호출 제한은 인스턴스 단위이며 계정 전체를 보장하지 않는다.
+Cloudflare Worker 구현, 설정, 직접 조회 테스트와 그룹 매핑은 [별도 저장소](https://github.com/softm/evchargingstation-worker)에서 관리한다. 이 저장소에는 Worker 인증키나 비공개 저장소 접근 토큰이 필요하지 않다. 기존 전국 수집용 GitHub Actions 인증키는 그대로 유지한다.
 
-배포 순서는 Pages 분할 자료, Worker, 운영 URL 변경이다. 운영에서 https://evchargingstation-status.softm.workers.dev/api/health 및 /api/status?stationId=SE000014&region=11 응답과 CORS를 확인한다. 문제가 생기면 웹 연결 변경을 먼저 되돌리고 이전 Worker 버전을 복원한다. 정기 수집 파일을 삭제하지 않는다.
+- 웹은 검증된 지역별 JSON.gz 파일, manifest, 검색 인덱스와 `data/status-v1/00.json`부터 `ff.json`까지의 등록부를 계속 생성한다. 등록부 파일 번호는 충전소 ID로 계산한다. 32개 지역 그룹과 별개다.
+- 등록부의 행은 `[시도, 운영사, 연속 확인 시각, 충전기 배열]`이다. 각 충전기는 ID, 상태, 확인 시각으로 구성한다. 불완전한 자료에는 연속 확인 시각을 넣지 않는다.
+- API 주소와 화면의 동작은 [기존 계약](STATUS_API.md)을 유지한다. 웹 빌드는 Worker 코드를 내려받지 않는다. 지역별 데이터에서 새 시군구 코드가 나오면 Worker 저장소에서 매핑 검토가 필요하다.
+- 웹의 배포, Worker의 배포는 각각 독립적이다. 분리 후에도 기존 Worker가 읽는 등록부를 삭제하지 않는다. 문제가 있으면 영향을 받은 저장소의 분리 커밋만 되돌리고 기존 API 주소와 배포본을 유지한다.

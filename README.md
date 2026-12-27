@@ -1,5 +1,7 @@
 # 충전한눈 전기차 충전소 앱
 
+충전소 상태 조회 서버와 지역 그룹 매핑은 [evchargingstation-worker](https://github.com/softm/evchargingstation-worker)에서 관리합니다. 웹은 기존 전국 수집, 정적 배포와 [상태 API 연동](docs/STATUS_API.md)을 담당합니다.
+
 **2026-10-20 데이터 보강:** 환경공단 누락 시설·층수·제조사·연도 필드를 공개 데이터에 추가하고 24시간마다 전국 기반 목록을 재수집하며, GitHub Actions에서 5분 간격 상태 갱신을 수행하도록 작업했습니다. 공식 공공충전 요금표의 안내가는 별도 `fees.json`에 보관하고 회원·로밍·현장 금액과 구분합니다. 한국스마트그리드협회 요금표는 권리자에게 데이터 재이용 승인을 받은 뒤에만 자동 수집하도록 안전장치를 마련했습니다. [데이터 수집·스케줄 운영 기준](docs/DATA_COLLECTION.md)을 참고하세요.
 
 [앱 열기](https://softm.github.io/evchargingstation/) · [화면 체험](https://softm.github.io/evchargingstation/?demo=1) · [소스](https://github.com/softm/evchargingstation)
