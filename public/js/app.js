@@ -148,6 +148,9 @@ async function mapBoundsChanged(bounds, {source} = {}) {
   initialRegionPending = false;
   cancelSelectedListReveal();
   userArea = true;
+  // A different viewport may have no confirmed stations. Coalesce gestures
+  // and respect the last request's cooldown, including upstream failures.
+  nextAutomatic = Math.min(nextAutomatic, Math.max(Date.now(), nextViewportCheck));
   appliedBounds = bounds;
   state.center = map?.getCenter() || state.center;
   state.sharedId = null;
@@ -325,6 +328,7 @@ function stationCard(station, asSummary=false) {
   </article>`;
 }
 
+let nextViewportCheck = 0;
 let nearbyTimer, nearbyBusy = false, nextAutomatic = 0, nextManual = 0;
 let nearbyScope = '', nearbyMessage = '';
 const nearbyButton = document.createElement('button');
@@ -353,8 +357,8 @@ function updateNearby(saved,now) {
   nearbyButton.disabled = nearbyBusy || state.loading;
   nearbyButton.textContent = nearbyBusy ? '가까운 충전소 상태 확인 중…' :
     nearbyMessage || '상태 갱신 지연 · 가까운 3곳까지 확인';
-  if (lookupAllowed() && !nearbyBusy && now >= nextAutomatic)
-    nearbyTimer = setTimeout(()=>void lookupNearby(false),800);
+  if (lookupAllowed() && !nearbyBusy)
+    nearbyTimer = setTimeout(()=>void lookupNearby(false),Math.max(800, nextAutomatic - now));
 }
 async function lookupNearby(manual) {
   if (!lookupAllowed() || nearbyBusy) return;
@@ -367,10 +371,15 @@ async function lookupNearby(manual) {
   const rows = nearestStale(scopedRows(allStations()),state,liveStatus,now,threshold());
   nextAutomatic = now + 300000;
   if (!rows.length) { nearbyButton.textContent = '추가로 확인할 곳 없음 · 다시 확인'; return; }
+  nextViewportCheck = now + 15000;
   nearbyBusy = true;
   updateNearby(false,now);
   try {
     const {checked,error} = await checkNearby(rows,liveStatus,()=>lookupAllowed() && scope===nearbyScope);
+    if (error) {
+      nextViewportCheck = Date.now() + 60000;
+      nextAutomatic = Math.max(nextAutomatic, nextViewportCheck);
+    }
     nextManual = Date.now() + (error ? 60000 : 5000);
     if (scope===nearbyScope) {
       nearbyMessage = error ? '직접 조회 지연 · 다시 확인' : checked+'곳 조회 · 다음 충전소 확인';
