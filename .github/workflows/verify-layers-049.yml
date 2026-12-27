@@ -15,4 +15,14 @@ jobs:
       - run: |
           npm install --prefix .cache/ad-browser --no-save --no-package-lock playwright@1.64.1
           .cache/ad-browser/node_modules/.bin/playwright install chromium
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/verify-map-focus-browser.mjs')
+          p.write_text(p.read_text().replace('        assert.equal(await typeButton.count(),1);',"""        await page.waitForTimeout(1300);
+                  console.log(await page.evaluate(()=>[innerWidth,innerHeight,...[...document.querySelectorAll('.service-ui [data-action=layers],.service-ui [data-action=share],.hn-hud button,.hn-share,.hn-header,.hn-filterrow')].map(e=>{
+                    const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                    return [e.parentElement.className,e.className,e.dataset.action,r.x,r.y,r.width,r.height,e.contains(hit),hit?.outerHTML.slice(0,75)]
+                  })]))
+                  assert.equal(await typeButton.count(),1);"""))
+          PY
           node scripts/verify-map-focus-browser.mjs
