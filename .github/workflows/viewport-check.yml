@@ -1,0 +1,26 @@
+name: Verify EV viewport with Naver Maps
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['public/js/map.js', 'public/js/app.js', 'tests/naver_viewport.py', '.github/workflows/viewport-check.yml']
+permissions:
+  contents: read
+jobs:
+  gestures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - run: |
+          npm run build
+          node preview/cert.mjs
+          python -m pip install playwright
+      - name: Check map boundaries and actual station IDs on a local HTTPS preview
+        run: |
+          export PREVIEW_SPKI=$(openssl x509 -in .cache/localhost.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)
+          CHROMIUM_BIN="$(command -v google-chrome)" python tests/naver_viewport.py
