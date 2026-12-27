@@ -1,3 +1,4 @@
+import {createRegionFallback} from '../vendor/hannun-map/region-fallback.mjs';
 import {showLocationHelp} from '../vendor/hannun-map/location-help.mjs';
 import {createLocation} from '../vendor/hannun-map/location.mjs';
 import {nearestStale,checkNearby} from './nearby-status.js';
@@ -121,6 +122,23 @@ function initialVisibleBounds(center, sdkBounds, zoom = 14) {
     west: center.lng - radius * 1.5, east: center.lng + radius * 1.5 };
 }
 
+let fallbackPoint, lastLocationError;
+const regionView=createRegionFallback({
+  site:'evchargingstation',host:$('map'),
+  read:()=>map && {...map.getCenter(),zoom:map.getZoom()},
+  enabled:()=>!demo && workspace?.ui.root.dataset.workspace!=='saved',
+  retry:()=>$('locateButton').click(),
+  help:()=>showLocationHelp(lastLocationError,{retry:()=>$('locateButton').click()}),
+  move(p){
+    fallbackPoint=p;state.center={lat:p.lat,lng:p.lng};
+    if(!map)return;
+    cancelFilterFit();cancelMapSearch();state.navigationRevision++;
+    state.region='auto';$('regionSelect').value='auto';userArea=true;
+    map.setCenter(state.center,p.zoom);
+    state.bounds=appliedBounds=initialVisibleBounds(state.center,null,p.zoom);
+    if(state.manifest)void loadRegions();
+  }
+});
 async function initialGeolocation() {
   if (demo || sharedView || state.sharedId || state.region !== 'auto') return;
   try {
@@ -128,7 +146,7 @@ async function initialGeolocation() {
     initialLocation = point;
     state.center = point;
     locationFailure = '';
-  } catch (error) { locationFailure = error.message || '위치 확인에 실패했습니다. 지역을 선택해 주세요.'; }
+  } catch (error) { lastLocationError=error;if(!state.filters.query.trim()&&!state.sharedId)regionView.restore();locationFailure = error.message || '위치 확인에 실패했습니다. 지역을 선택해 주세요.'; }
 }
 
 
@@ -881,10 +899,11 @@ async function initializeMap() {
     else if (sharedView) map.setCenter(sharedView.center, sharedView.zoom);
     else if (demo) map.setCenter({ lat: 37.5658, lng: 126.979 }, DEFAULT_BROWSE_ZOOM);
     else if (initialLocation) map.locate(initialLocation);
+    else if(fallbackPoint) map.setCenter(state.center,fallbackPoint.zoom);
     else if (!selected && !sharedView && !demo) map.setCenter(state.center, DEFAULT_BROWSE_ZOOM);
     // Some SDKs report the previous (Seoul) bounds while moving to a newly
     // acquired user position. Never use those bounds for the first data load.
-    const requestedCenter = initialLocation || sharedView?.center || map.getCenter() || state.center;
+    const requestedCenter = initialLocation || sharedView?.center || fallbackPoint || map.getCenter() || state.center;
     appliedBounds = initialVisibleBounds(requestedCenter, map.getBounds(), initialLocation ? DEFAULT_BROWSE_ZOOM : map.getZoom());
     state.bounds = appliedBounds;
     state.center = requestedCenter;
@@ -984,6 +1003,7 @@ function bindEvents() {
     const revision = ++state.navigationRevision;
     cancelMapSearch();
     $('locateButton').disabled = true;
+    const attempt=regionView.begin();
     try {
       const point = await geo.request({isCurrent:()=>revision===state.navigationRevision});
       if (revision !== state.navigationRevision) return;
@@ -1003,7 +1023,7 @@ function bindEvents() {
       toast('내 위치 주변 충전소를 조회했습니다.');
     } catch (error) {
       if (revision === state.navigationRevision) {
-        if (error.reason || error.code) showLocationHelp(error,{retry:()=>$('locateButton').click()});
+        if (error.reason || error.code) {lastLocationError=error;regionView.restore(attempt);}
         else toast(error.message);
       }
     } finally { $('locateButton').disabled = false;  }
