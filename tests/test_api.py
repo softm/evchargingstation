@@ -388,6 +388,31 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(manifest["statusCoverageAt"], "2026-10-19T00:00:00Z")
         self.assertEqual(manifest["inventoryUpdatedAt"], "2026-10-19T00:00:02Z")
 
+    def slow_inventory(self, delta):
+        fetch = self.client.fetch_all
+        def delayed(operation, **kwargs):
+            batch = fetch(operation, **kwargs)
+            if operation == "getChargerInfo":
+                self.clock.advance(240)
+                return Batch(batch.items, batch.started_at, self.clock(), batch.total_count, batch.pages)
+            return batch
+        self.client.fetch_all = delayed
+        self.client.add([row()])
+        self.client.add(delta)
+        return self.collector.run("auto")
+
+    def test_full_catches_up_changes_before_publishing(self):
+        result = self.slow_inventory([row(stat="3", statUpdDt="20261019090300")])
+        self.assertEqual((result["catchUp"], result["calls"]), ("ok", 2))
+        self.assertEqual(self.manifest()["statusCoverageAt"], "2026-10-19T00:04:00Z")
+        self.assertEqual(self.region()["stations"][0]["chargers"][0]["status"], "3")
+
+    def test_failed_catchup_keeps_verified_inventory_time_and_rows(self):
+        result = self.slow_inventory([row(stat="3"), row(stat="")])
+        self.assertEqual(result["catchUp"], "INVALID_STATUS")
+        self.assertEqual(self.manifest()["statusCoverageAt"], "2026-10-19T00:00:00Z")
+        self.assertEqual(self.region()["stations"][0]["chargers"][0]["status"], "2")
+
     def test_empty_delta_preserves_station_and_advances_only_coverage(self):
         self.full()
         old_changed = self.region()["stations"][0]["chargers"][0]["statusChangedAt"]

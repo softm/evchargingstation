@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
+from datetime import datetime, timezone
 import threading
 from playwright.sync_api import sync_playwright, expect
 
@@ -176,6 +177,25 @@ with sync_playwright() as playwright:
         page.reload()
         expect(page.locator(".station-views [data-open]")).to_have_text("비교함 1")
         expect(page.locator('.hn-views [data-view="compact"]')).to_have_attribute("aria-pressed","true")
+        assert not errors, errors
+        # Delayed snapshot must not eliminate candidates for the direct check.
+        old = "2020-01-01T00:00:00Z"
+        data = dict(schemaVersion=1, mode="snapshot", statusCoverageAt=old)
+        station = dict(id="TEST001", name="테스트 충전소", regionCode="11", lat=37.566, lng=126.978,
+                       chargers=[dict(id="01",type="04",status="3",outputKw=100,observedAt=old)])
+        page.route("**/data/manifest.json*", lambda r: r.fulfill(json=dict(data,totalStations=1,
+                   regions=[dict(code="11",name="서울",path="fixture.json",stationCount=1)])))
+        page.route("**/data/fixture.json*",lambda r:r.fulfill(json=dict(data,regionCode="11",complete=True,stations=[station])))
+        def status(route):
+            at=datetime.now(timezone.utc).isoformat()
+            route.fulfill(headers={"Access-Control-Allow-Origin":origin.rstrip("/")},json=dict(
+                schemaVersion=1,kind="station-status",stationId="TEST001",regionCode="11",
+                observedAt=at,complete=True,chargers=[dict(id="01",status="2",observedAt=at)]))
+        page.route("**/api/status?*",status)
+        page.goto(origin+"?region=11&available=1&connector=combo")
+        expect(page.locator("#resultCount")).to_have_text("1",timeout=10000)
+        expect(page.locator("#mapSummary")).to_contain_text("충전 대기 1기")
+        expect(page.locator(".station-card[data-station-id=TEST001]")).to_have_count(1)
         assert not errors, errors
         page.close()
         print("PASS", width,flush=True)

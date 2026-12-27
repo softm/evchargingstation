@@ -3,6 +3,7 @@
   "commit": "e707373c925c27662fcbb41bcb3df61a0f570726",
   "adapterCommit": "56bb9548f167fdb4af7efb72837d875e696f8f4d",
   "files": {
+    "location.mjs": "9d623c4e091b76ff9527f25829a1235d98ec8f35b5b95808bc830371216ae51a",
     "condition-indicator.mjs": "3ab6eef866559979dced48dfed4575959f274c1d92014650eaa3709898cecde9",
     "filter-popup.mjs": "0a2eade37720645b91109f5e041b7f53696b5ddfa8985e1767b62aea242b3dbe",
     "filters.css": "00352d1c4dcee6ec41f0bc3590c98dd52910f39a763fd45b6c6acc7ed569e6dc",

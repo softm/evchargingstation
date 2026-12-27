@@ -274,7 +274,7 @@ class Collector:
             raise CollectionError("STATUS_GAP", "상태 변경을 조회할 수 있는 기간을 초과해 전체 재동기화가 필요합니다.")
         if batch.completed_at - batch.started_at >= timedelta(minutes=self.period):
             raise CollectionError("STATUS_GAP", "상태 페이지 수집 시간이 조회 범위를 초과해 전체 재동기화가 필요합니다.")
-        rows = {key: dict(value) for key, value in old["rows"].items()}
+        rows = old["rows"].copy()  # Updates replace whole records, never mutate shared values.
         for incoming in batch.items:
             key = record_key(incoming)
             if not text(incoming.get("stat")) or timestamp(incoming.get("statUpdDt")) is None:
@@ -410,10 +410,25 @@ class Collector:
                             raise
                         state, batch = self._full()
                         operation = "full-recovery"
+                # A long inventory scan can spend most of the freshness window
+                # before Pages is built. Catch up once within the same budget.
+                pages = batch.pages
+                catch_up = None
+                if operation.startswith("full") and timedelta(minutes=2) <= batch.completed_at - batch.started_at < timedelta(minutes=self.period):
+                    try:
+                        state, delta = self._delta(state)
+                        pages += delta.pages
+                        catch_up = "ok"
+                    except CollectionError as error:
+                        # The inventory itself is complete. Never advance coverage
+                        # or publish a partially validated change set on failure.
+                        catch_up = error.code
+                        if error.code in {"NEW_CHARGER", "ID_COLLISION", "STATUS_GAP"}:
+                            state["needsFullRefresh"] = True
                 manifest = self._publish(state)
             except (CollectionError, OSError):
                 if previous:
                     # No public files or coverage timestamp change on failure.
                     atomic_json(self.state_path, {**previous, "needsFullRefresh": True})
                 raise
-            return {"status": "ok", "operation": operation, "calls": self.client.budget.used, "pages": batch.pages, "totalStations": manifest["totalStations"], "totalChargers": manifest["totalChargers"], "generatedAt": manifest["generatedAt"]}
+            return {"status": "ok", "operation": operation, "calls": self.client.budget.used, "pages": pages, "catchUp": catch_up, "totalStations": manifest["totalStations"], "totalChargers": manifest["totalChargers"], "generatedAt": manifest["generatedAt"]}
