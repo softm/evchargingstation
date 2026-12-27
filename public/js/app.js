@@ -596,7 +596,7 @@ async function changeFilters(patch) {
 
 function nearbyHTML(station) {
   const alternatives = nearbyAlternatives(station,allStations(),state.regions,state.filters,Date.now(),threshold());
-  return `<section class="detail-section"><h3>인근 대안 충전소</h3><p class="detail-freshness">현재 불러온 지역에서 직선거리 5 km 이내 · 선택한 커넥터·속도·이용 조건 기준</p>${alternatives.length ? alternatives.map(candidate => {
+  return `<section class="detail-section" id="ev-nearby" tabindex="-1"><h3>인근 대안 충전소</h3><p class="detail-freshness">현재 불러온 지역에서 직선거리 5 km 이내 · 선택한 커넥터·속도·이용 조건 기준</p>${alternatives.length ? alternatives.map(candidate => {
     const summary = summarizeStation(candidate,stationRegion(candidate),state.filters,Date.now(),threshold());
     const distance = distanceKm(station,candidate);
     return `<button type="button" class="nearby-station" data-action="nearby" data-id="${esc(candidate.id)}"><strong>${esc(candidate.name)}</strong><span>${distance < 1 ? `${Math.round(distance*1000)} m` : `${distance.toFixed(1)} km`} · ${summary.matching}기 조건 일치 · ${esc(summary.label)}</span><small>${candidate.restricted === true ? '이용 제한 있음' : candidate.restricted === false ? '이용 제한 없음으로 등록' : '출입 조건 확인 필요'} · ${candidate.parkingFree === true ? '주차 무료 등록' : '주차 요금 확인'}</small></button>`;
@@ -715,6 +715,14 @@ function selectScrolledStation(id) {
   if (hasCoordinates(station)) map?.focus(station,{zoom:map?.getZoom?.() || 14});
 }
 
+$('detailContent').addEventListener('click', event => {
+  const jump = event.target.closest('button[data-jump]');
+  if (!jump) return;
+  const section = $(jump.dataset.jump);
+  section?.focus({preventScroll:true});
+  section?.scrollIntoView({block:'start'});
+});
+
 function renderDetails(station) {
   if (station.summaryOnly) return; // Never present a compact search row as a complete detail record.
   const dialog = $('stationDialog');
@@ -723,8 +731,10 @@ function renderDetails(station) {
   const focused = sameStation && content.contains(document.activeElement) ? document.activeElement : null;
   const focusedAction = focused?.dataset.action;
   const focusedHref = focused?.getAttribute('href');
-  const scrollTop = dialog.scrollTop;
+  const scroller = dialog.closest('.hn-content') || dialog;
+  const scrollTop = scroller.scrollTop;
   const focusedInput = focused?.id;
+  const focusedJump = focused?.dataset.jump;
   const focusedSection = focused?.matches('summary') ? focused.parentElement?.dataset.detailSection : null;
   const openSections = new Set(sameStation
     ? [...content.querySelectorAll('details[open][data-detail-section]')].map(item => item.dataset.detailSection) : []);
@@ -751,13 +761,18 @@ function renderDetails(station) {
         <button class="button icon-only" type="button" data-action="share" aria-label="충전소 공유">${icon('share')}</button></div></div>
     ${comparison.button(station,esc)}
     ${demo ? '<div class="detail-demo"><strong>화면 체험용 가상 정보입니다.</strong><br>실제 충전소나 이용 가능한 충전 상태를 나타내지 않습니다.</div>' : ''}
-    <section class="detail-section"><h3>충전 상태 한눈에</h3>${statusSummaryHTML(station, region, options)}</section>
+    <section class="detail-section ev-overview" aria-label="충전 상태 한눈에">${statusSummaryHTML(station, region, options)}</section>
     <section class="detail-section"><h3>방문 전 확인</h3><div class="visit-checks">
       <span>${esc(isOpen24(station) ? '24시간 이용 등록' : station.useTime || '운영시간 미확인')}</span>
       <span${station.parkingFree !== true ? ' class="warning"' : ''}>${esc(station.parkingFree === true ? '주차 무료 등록' : station.parkingFree === false ? '주차 유료 등록' : '주차료 미확인')}</span>
       <span${station.restricted !== false ? ' class="warning"' : ''}>${esc(station.restricted === true ? '이용 대상 제한' : station.restricted === false ? '이용 제한 없음 등록' : '출입 조건 미확인')}</span></div>
       ${station.restrictionReason ? `<p class="visit-restriction">출입 안내: ${esc(station.restrictionReason)}</p>` : ''}</section>
-    <section class="detail-section"><div class="charger-section-heading"><h3>충전기별 정보</h3><span>전체 ${(station.chargers || []).length}기</span></div>
+    <nav class="ev-jumps" aria-label="충전소 상세 바로가기">
+      <button type="button" data-jump="ev-units">충전기별 정보</button>
+      <button type="button" data-jump="ev-fees">요금·계산</button>
+      <button type="button" data-jump="ev-nearby">주변 충전소</button>
+    </nav>
+    <section class="detail-section" id="ev-units" tabindex="-1"><div class="charger-section-heading"><h3>충전기별 정보</h3><span>전체 ${(station.chargers || []).length}기</span></div>
       ${chargerRowsHTML(station, region, state.fees, options)}</section>
     <section class="detail-section"><h3>시설·이용 안내</h3><dl class="detail-info">
       <dt>운영시간</dt><dd>${esc(station.useTime || '운영시간 미확인')}</dd>
@@ -771,7 +786,7 @@ function renderDetails(station) {
       ${station.note ? `<dt>참고 사항</dt><dd class="info-multiline">${esc(station.note)}</dd>` : ''}</dl>
       <details class="charging-guide" data-detail-section="facility-record"><summary>기타 시설 등록 정보</summary><p>편의제공: ${esc(convenience)}. 편의 종류·접근성은 이 항목만으로 알 수 없습니다.</p></details>
       ${!demo ? '<p class="detail-explanation"><a class="official-fee" href="https://www.ev.or.kr/nportal/monitor/evMap.do" target="_blank" rel="noopener noreferrer">공식 지도에서 충전소명으로 검색 ↗</a></p>' : ''}</section>
-    <section class="detail-section"><h3>요금 안내</h3>${demo ? '<p class="detail-explanation">화면 체험용 · 실제 요금이 아닙니다.</p>' : tariffGuideHTML(state.fees, station)}</section>
+    <section class="detail-section" id="ev-fees" tabindex="-1"><h3>요금 안내</h3>${demo ? '<p class="detail-explanation">화면 체험용 · 실제 요금이 아닙니다.</p>' : tariffGuideHTML(state.fees, station)}</section>
     ${costHTML(station)}
     <section class="detail-section"><h3>이용 도움말</h3>${chargingHelpHTML(threshold())}</section>${nearbyHTML(station)}
     <footer class="detail-foot"><p>${demo ? '가상 데이터 · 실제 이용 정보와 무관합니다.' : `출처: <a href="${esc(sourceUrl(state.manifest?.source?.url))}" target="_blank" rel="noopener noreferrer">한국환경공단 전기자동차 충전소 정보</a>`}</p>
@@ -783,13 +798,14 @@ function renderDetails(station) {
     if (dialog.open && detail.dataset.detailSection === focusedSection) detail.querySelector('summary')?.focus({preventScroll:true});
   }
   if (dialog.open) {
+    if (focusedJump) content.querySelector(`[data-jump="${focusedJump}"]`)?.focus({preventScroll:true});
     if (focusedInput) $(focusedInput)?.focus({preventScroll:true});
     if (focusedAction || focusedHref) {
       const replacement = [...content.querySelectorAll('button[data-action], a[href]')].find(element => focusedAction ? element.dataset.action === focusedAction : element.getAttribute('href') === focusedHref);
       replacement?.focus({ preventScroll: true });
     }
     if (!sameStation) content.querySelector('[data-action="close"]')?.focus({preventScroll:true});
-    dialog.scrollTop = sameStation ? scrollTop : 0;
+    scroller.scrollTop = sameStation ? scrollTop : 0;
   }
   updateCost();
 }
