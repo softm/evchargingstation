@@ -17,7 +17,6 @@ jobs:
           node-version: '24'
       - name: Existing application regression checks
         run: |
-          npm ci --prefix services/status-api --ignore-scripts --no-audit --no-fund
           npm run check
           npm test
           npm run build

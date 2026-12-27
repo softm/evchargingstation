@@ -1,4 +1,4 @@
-import {partition} from '../services/status-api/lib/shards.js';
+import {partition} from './status-shards.mjs';
 import {readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import path from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';

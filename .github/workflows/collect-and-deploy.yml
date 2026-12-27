@@ -142,9 +142,6 @@ jobs:
             echo 'publish=false' >> "$GITHUB_OUTPUT"
             echo 'No new verified information; existing deployment preserved.' >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Install status API dependencies for contract checks
-        if: github.event_name != 'schedule' && steps.publish_decision.outputs.publish == 'true'
-        run: npm ci --prefix services/status-api --ignore-scripts
       - name: Check app contracts
         if: steps.publish_decision.outputs.publish == 'true'
         run: npm run check

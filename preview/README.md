@@ -21,7 +21,9 @@ https://localhost:4187/ 에서 네이버 인증을 시도하며 해당 주소가
 `node preview/build.mjs ../hannun-map-web`으로 만든 .cache/ev-preview.html은 8개 예시 충전소만 사용한다. 커넥터와 충전 대기 조건을 함께 선택하고 개별 해제와 전체 초기화를 확인한다. 실제 지도 모드와 예시 모드는 즐겨찾기 키를 분리한다. 미리보기는 수집 및 운영 배포 경로에 포함하지 않는다.
 
 ### 서버 연동 미리보기
-Node 24에서 npm ci --prefix services/status-api 후 node services/status-api/scripts/build-registry.mjs --preview로 공개 충전소 목록을 검증한다. 위의 --live 빌드 후 서버 환경에 DATA_GO_KR_SERVICE_KEY가 있으면 node preview/serve.mjs가 기존 상태 API 처리기를 사용한다. localhost:4187에서 열고 지도 인증에는 PUBLIC_NAVER_MAP_CLIENT_ID 또는 앱에 등록된 공개 ID를 사용한다. 127.0.0.1과 localhost는 인증 출처가 다르다. 서버 프로세스당 하루 최대 30회, 동일 지점 120초 캐시다. 키가 없으면 기존 Vercel API로 요청한다. HTML 파일에는 키를 넣지 않는다.
+기본 동작은 기존 Cloudflare Worker의 공개 상태 API를 사용한다. 웹 저장소만으로 빌드와 CI 미리보기를 실행할 수 있다.
+
+로컬 직접 조회가 필요하면 [별도 Worker 저장소](https://github.com/softm/evchargingstation-worker)를 웹 저장소 옆에 두고 그 디렉터리에서 Node 24로 `npm ci --ignore-scripts`와 `npm run build:registry`를 실행한다. 다른 위치에 두면 `EV_STATUS_WORKER_DIR`에 Worker 저장소의 절대 경로를 지정한다. 웹 저장소에서 위의 `--live` 빌드를 마친 다음 `DATA_GO_KR_SERVICE_KEY`를 서버 환경에만 주고 `node preview/serve.mjs`를 실행한다. 서버 프로세스당 하루 최대 30회, 같은 지점은 120초 캐시를 적용한다. HTML에 인증키를 넣지 않는다. https://localhost:4187 에서 열고 지도 인증에는 PUBLIC_NAVER_MAP_CLIENT_ID 또는 등록된 공개 ID를 사용한다.
 
 미리보기 브랜치에서만 실행되는 preview-live.yml은 실제 환경공단 응답과 네이버 인증·타일, 상세 상태 반영을 검사하며 페이지를 배포하지 않는다. CI 종료 후 해당 서버는 유지되지 않는다.
 
