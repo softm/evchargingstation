@@ -107,7 +107,8 @@ try {
    await page.mouse.move(mapBox.x+mapBox.width*0.6+40,mapBox.y+mapBox.height*0.6+25,{steps:8});await page.mouse.up();
    await page.waitForFunction(()=>document.querySelector('#scopeLabel').textContent==='현재 지도 안');
    assert.equal(await page.locator('#regionSelect').inputValue(),'11','preserve the selected region while narrowing to the viewport');
-   assert.equal(await page.locator('.hn-research').isVisible(),false);
+   await page.locator('.hn-research').click();
+   assert.equal(await page.locator('#scopeLabel').textContent(),'현재 지도 안');
    assert.equal(await page.locator('#searchThisArea').count(),0);
    assert.ok(await page.locator('.station-card:not(.selected)').count()<=60,'viewport search resets pagination');
    assert.equal(adRequests.length,0);assert.deepEqual(errors,[]);
