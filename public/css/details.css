@@ -67,3 +67,12 @@
 .tariff-guidance .official-fee{display:block}
 .charger-more>summary{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #178761;color:#066044;border-radius:10px;cursor:pointer}
 .charger-more:not([open])>summary span:last-child,.charger-more[open]>summary span:first-child{display:none}
+
+.chargev-standard{border-top:1px solid #dce6df;margin-top:14px;padding-top:12px}
+.chargev-standard h4{margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.chargev-standard table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.chargev-standard :is(th,td){padding:6px 4px;border-bottom:1px solid #e4ece7}
+.chargev-standard th:first-child{text-align:left;width:48%}
+.chargev-standard small{font-size:12px;color:#53695d;display:block;font-weight:400;line-height:1.6}
+.chargev-standard .has-output{background:#eefaf4;color:#066044;font-weight:700}
+.chargev-standard .official-fee{display:block;padding-block:8px}

@@ -141,6 +141,26 @@ export function publicCardRatesHTML(catalog, station, {demo = false} = {}) {
     <p>기후부 공공충전기·제휴 로밍 기준 · 현장 결제가는 다를 수 있어요.</p></section>`;
 }
 
+// GS ChargeV publishes a separate schedule for Seoul-supported sites and prices
+// per connector. Never infer a station quote from its plant rating or address.
+function chargeVStandard(station) {
+  const operator = String(station.operatorName || '').replace(/\s+|㈜|\(주\)/g,'').toUpperCase();
+  if (!['GS차지비','지에스차지비'].includes(operator)) return '';
+  const member = {slow:295, medium:307, fast50:325, fast100:345, ultra:345};
+  const tiers = [{key:'outlet',name:'과금형',range:'3 kW'}, ...OUTPUT_TIERS];
+  const installed = new Set((station.chargers || []).map(charger => charger.outputKw === 3 ? 'outlet' : chargerSpeed(charger)));
+  return `<section class="chargev-standard">
+    <h4>GS차지비 표준요금 <small>원/kWh</small></h4>
+    <table><thead><tr><th scope="col">커넥터 출력</th><th scope="col">회원</th><th scope="col">비회원</th></tr></thead>
+      <tbody>${tiers.map(t => `<tr${installed.has(t.key) ? ' class="has-output"' : ''}>
+        <th scope="row">${t.name}<small>${t.range}</small></th>
+        <td>${t.key === 'outlet' ? 259 : member[t.key]}</td><td>470</td></tr>`).join('')}</tbody>
+    </table>
+    <small>커넥터당 최소 정격 기준 · 서울시 지원사업·할인 등 예외</small>
+    <a class="official-fee" href="https://www.gschargev.co.kr/pricing.html" target="_blank" rel="noopener noreferrer">GS차지비 요금표 · 2026.08.01 기준 ↗</a>
+  </section>`;
+}
+
 export function tariffGuideHTML(catalog, station, {demo = false} = {}) {
   if (demo) return '';
   const coverage = stationFeeCoverage(catalog,station);
@@ -148,6 +168,8 @@ export function tariffGuideHTML(catalog, station, {demo = false} = {}) {
   const operator = catalog?.operators?.find(item => item.operatorId === String(station.operatorId).toUpperCase());
   const source = catalog?.mode === 'licensed_publisher' ? 'https://chargeinfo.ksga.org/front/fee/feeTable'
     : 'https://ev.or.kr/nportal/evcarInfo/initEvcarChargePriceV2.do';
+  const standard = !hasPrices && chargeVStandard(station);
+  if (standard) return standard + '<p class="charger-fee-missing">충전기별 적용 요금 미확인</p>';
   const label = hasPrices ? `충전기 ${coverage.total}기 중 회원 요금 ${coverage.member}기 · 비회원 요금 ${coverage.nonmember}기`
     : '회원·비회원 요금 미확인';
   return `<div class="tariff-guidance${hasPrices ? '' : ' tariff-unavailable'}">

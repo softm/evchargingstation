@@ -140,3 +140,18 @@ test('old charging reports and future start timestamps are not presented as an o
     assert.doesNotMatch(html,/<dt>현재 충전 시작/);
   }
 });
+
+test('GS ChargeV standard is distinct from station quotes, promotions and other operators',()=>{
+  const station={operatorId:'ZZ',operatorName:'GS차지비',chargers:[charger('2',{outputKw:7}),charger('2',{outputKw:50})]};
+  const html=tariffGuideHTML(catalog,station);
+  assert.match(html,/GS차지비 표준요금/);
+  assert.match(html,/서울시 지원사업/);
+  assert.match(html,/충전기별 적용 요금 미확인/);
+  assert.deepEqual([...html.matchAll(/<td>(\d+)<\/td><td>(\d+)<\/td>/g)].map(m=>m.slice(1).map(Number)),
+    [259,295,307,325,345,345].map(member=>[member,470]));
+  assert.equal((html.match(/class="has-output"/g)||[]).length,2);
+  assert.doesNotMatch(chargerRowsHTML(station,{},catalog,{now}),/470|charger-prices/);
+  assert.equal(stationFeeCoverage(catalog,station).member,0);
+  assert.doesNotMatch(tariffGuideHTML(catalog,{...station,operatorName:'GS칼텍스'}),/470|chargev-standard/);
+  assert.equal(tariffGuideHTML(catalog,station,{demo:true}),'');
+});
