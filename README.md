@@ -1,5 +1,7 @@
 # 충전한눈 전기차 충전소 앱
 
+운영 데이터 수집, 공개 데이터 배포, 충전소 상태 조회 서버와 지역 그룹 매핑은 [evchargingstation-worker](https://github.com/softm/evchargingstation-worker)에서 관리합니다. 웹은 화면, 지역별 SEO 페이지와 [상태 API 연동](docs/STATUS_API.md)을 담당합니다.
+
 **2026-10-20 데이터 보강:** 환경공단 누락 시설·층수·제조사·연도 필드를 공개 데이터에 추가하고 24시간마다 전국 기반 목록을 재수집하며, GitHub Actions에서 5분 간격 상태 갱신을 수행하도록 작업했습니다. 공식 공공충전 요금표의 안내가는 별도 `fees.json`에 보관하고 회원·로밍·현장 금액과 구분합니다. 한국스마트그리드협회 요금표는 권리자에게 데이터 재이용 승인을 받은 뒤에만 자동 수집하도록 안전장치를 마련했습니다. [데이터 수집·스케줄 운영 기준](docs/DATA_COLLECTION.md)을 참고하세요.
 
 [앱 열기](https://softm.github.io/evchargingstation/) · [화면 체험](https://softm.github.io/evchargingstation/?demo=1) · [소스](https://github.com/softm/evchargingstation)
@@ -33,7 +35,7 @@
 
 경쟁 서비스 분석에 따라 운영사·충전속도·24시간 필터, 조건 일치 충전기 수·출력 정렬, 상세의 인근 대안과 직접 입력 비용 계산을 추가했습니다. [관찰 근거와 구현 범위](docs/COMPETITOR_INSIGHTS.md)를 참고하세요.
 
-[데이터 수집 현황](https://softm.github.io/evchargingstation/data-status.html)에서 실제 게시된 전체·지역별 건수, 수집 확인 시각, JSON/gzip 용량과 절감률, 예약 수집 활성 여부를 확인합니다. ‘파일 검사’는 해당 지역의 실제 파일을 받아 해제하고 건수를 대조합니다. 현황 새로고침은 공공 API를 재수집하지 않습니다. 이 페이지는 [공통 개발 기준](https://github.com/softm/softm.github.io/blob/main/projects/development/DATA-STATUS-STANDARD.md)에 따라 모든 수집형 프로젝트의 필수 항목으로 관리합니다.
+[데이터 수집 현황](https://ev.softm.net/data-status.html)에서 실제 게시된 전체·지역별 건수, 수집 확인 시각, JSON/gzip 용량과 절감률, 예약 수집 활성 여부를 확인합니다. ‘파일 검사’는 해당 지역의 실제 파일을 받아 해제하고 건수를 대조합니다. 현황 새로고침은 공공 API를 재수집하지 않습니다. 이 페이지는 [공통 개발 기준](https://github.com/softm/softm.github.io/blob/main/projects/development/DATA-STATUS-STANDARD.md)에 따라 모든 수집형 프로젝트의 필수 항목으로 관리합니다.
 
 - 수집기 원본: `public/data/manifest.json` + `public/data/releases/.../regions/11.json` 등 JSON 형식. 비공개 상태 캐시는 별도 저장합니다.
 - GitHub Pages 빌드: 원본 JSON은 유지하고, `dist/`의 대용량 지역 데이터를 `.json.gz`로 압축합니다. 일반 JSON `manifest.json`에는 압축 파일 경로, 바이트 수, 절감량(`regionStorage`)을 기록합니다.
@@ -41,7 +43,7 @@
 - 전송 최적화: 압축 후 크기가 더 큰 작은 파일은 JSON으로 유지합니다. 지역별 릴리스 경로와 HTTP 캐시를 사용하고, 이동 중 오래된 지역 데이터는 메모리에서 해제합니다.
 - API Secret은 정적 사이트에 삽입되지 않으며, 로컬 Python API의 JSON 계약도 그대로 유지됩니다.
 
-실제 용량은 [운영 데이터 매니페스트](https://softm.github.io/evchargingstation/data/manifest.json)의 `regionStorage`에서 확인합니다.
+실제 용량은 [운영 데이터 매니페스트](https://softm.github.io/evchargingstation-worker/data/manifest.json)의 `regionStorage`에서 확인합니다.
 ## 로컬 실행
 
 ```bash
@@ -62,10 +64,10 @@ python3 -m server --host 127.0.0.1 --port 8000
 ## GitHub에서 실제 데이터 연결
 
 1. [한국환경공단 전기자동차 충전소 정보](https://www.data.go.kr/data/15076352/openapi.do)에서 활용신청과 인증키를 확인합니다.
-2. [Actions Secrets](https://github.com/softm/evchargingstation/settings/secrets/actions)에 `DATA_GO_KR_SERVICE_KEY`를 등록합니다. 브라우저에 전달되지 않는 서버용 키입니다.
-3. [Actions](https://github.com/softm/evchargingstation/actions/workflows/collect-and-deploy.yml)에서 `Run workflow` → `collection_mode: full`을 실행합니다.
+2. [Actions Secrets](https://github.com/softm/evchargingstation-worker/settings/secrets/actions)에 `DATA_GO_KR_SERVICE_KEY`를 등록합니다. 브라우저에 전달되지 않는 서버용 키입니다.
+3. [Actions](https://github.com/softm/evchargingstation-worker/actions/workflows/collect-and-deploy.yml)에서 `Run workflow` → `collection_mode: full`을 실행합니다.
 4. 앱의 실제 충전소 수, 수집 시각, 지역 분할 로딩, 임의의 실제 충전기 상태를 원본과 대조합니다. 호출 허용량도 확인합니다.
-5. 예약 수집은 기본 활성입니다. 일시 중지하려면 [Actions Variables](https://github.com/softm/evchargingstation/settings/variables/actions)에 `PAUSE_EV_COLLECTION=true`를 설정합니다. 요금 자료는 별도로 적법한 재이용 승인을 확인한 뒤에만 `CHARGEINFO_REUSE_APPROVED=true`로 활성화합니다.
+5. 예약 수집은 기본 활성입니다. 일시 중지하려면 [Actions Variables](https://github.com/softm/evchargingstation-worker/settings/variables/actions)에 `PAUSE_EV_COLLECTION=true`를 설정합니다. 요금 자료는 별도로 적법한 재이용 승인을 확인한 뒤에만 `CHARGEINFO_REUSE_APPROVED=true`로 활성화합니다.
 
 | 설정 | 구분 | 기본값·용도 |
 | --- | --- | --- |
@@ -80,6 +82,8 @@ python3 -m server --host 127.0.0.1 --port 8000
 | `MAX_API_CALLS_PER_DAY` | Variable | 기본 1000, 실제 승인된 계정 한도에 맞춤 |
 
 [Pages 설정](https://github.com/softm/evchargingstation/settings/pages)의 Source는 **GitHub Actions**로 유지합니다. 배포 소스는 빌드 결과 `dist/`이며 공개 URL 뒤에 `/dist`를 붙이지 않습니다. 기본 브랜치 빌드와 별도 데이터 배포가 서로 덮어쓰지 않도록 단일 워크플로만 사용합니다.
+
+웹은 deploy-web.yml에서 화면만 게시합니다. 운영 데이터 주소는 [Worker Pages](https://softm.github.io/evchargingstation-worker/data/manifest.json)입니다. 운영 빌드는 SEO 생성에 필요한 지역별 파일만 임시로 받아 사용하고 배포 직전에 제거합니다. 로컬 수집기 및 오프라인 빌드 명령은 개발과 회귀 검사 전용입니다. 데이터 수집 관련 변수와 Secret, 예약 설정은 Worker 저장소에서 관리합니다.
 
 ## 네이버 지도 설정
 

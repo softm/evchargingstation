@@ -22,6 +22,14 @@ export function normalizeAdConfig(value = {}) {
 }
 export function createAdManager({config = {},preview = false,demo = false,win = window,doc = document,location = win.location} = {}) {
   config = normalizeAdConfig(config);
+  // A WebView with native inventory owns the entire ad surface, including
+  // empty/error states. A URL flag must never restore web placeholders.
+  if (/(?:^|[\s;])AdMobNative\/1(?=$|[\s;)])/i.test(win.navigator?.userAgent||'')) {
+    config.enabled=false;
+    config.mode='off';
+    preview=false;
+    for (const placement of Object.values(config.placements)) placement.enabled=false;
+  }
   preview = preview || config.mode === 'preview';
   const production = location?.origin === 'https://softm.github.io' && location.pathname.startsWith('/evchargingstation/');
   const enabled = config.enabled && config.mode === 'adfit' && production && !demo && !preview;

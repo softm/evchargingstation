@@ -68,6 +68,13 @@ export async function decodeJsonData(response) {
   return data;
 }
 
+// Pages max-age is 600s. Use one shared URL per minute, not per user.
+// The publisher writes all 30 paths from the same validated manifest.
+const pagesRoot = 'https://softm.github.io/evchargingstation-worker/data/';
+export const minuteManifest = now => 'manifest-' + (Math.floor(now / 60000) % 30) + '.json';
+const isManifest = path => /^manifest(?:-\d+)?\.json$/.test(path);
+const coverageOf = value => Date.parse(value?.statusCoverageAt) || 0;
+
 export class DataClient {
   constructor(config = {}) {
     this.base = new URL(`${String(config.apiBaseUrl || config.dataBaseUrl || './data').replace(/\/$/, '')}/`, location.href);
@@ -81,12 +88,12 @@ export class DataClient {
     const url = new URL(path, this.base);
     if (url.origin !== this.base.origin || !url.pathname.startsWith(this.base.pathname)) throw new Error('지원하지 않는 데이터 경로입니다.');
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), path === 'manifest.json' ? 15000 : 30000);
+    const timeout = setTimeout(() => controller.abort(), isManifest(path) ? 15000 : 30000);
     const abort = () => controller.abort();
     if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true });
     try {
       const response = await fetch(url, {
-        cache: ['manifest.json','fees.json','collection-attempt.json'].includes(path) ? 'no-store' : 'default',
+        cache: isManifest(path) || ['fees.json','collection-attempt.json'].includes(path) ? 'no-store' : 'default',
         signal: controller.signal,
         headers: { Accept: 'application/json, application/gzip' },
       });
@@ -98,10 +105,50 @@ export class DataClient {
     } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
   }
 
-  async manifest(signal) {
-    const value = await this.request('manifest.json', signal);
+  async manifest(signal, {recover = false} = {}) {
+    if (this.base.href !== pagesRoot) return this.readManifest('manifest.json', signal);
+    if (signal) return this.latestManifest(signal, recover);
+    if (this.pendingManifest) return this.pendingManifest;
+    this.pendingManifest = this.latestManifest(undefined, recover);
+    try { return await this.pendingManifest; }
+    finally { this.pendingManifest = null; }
+  }
+
+  async readManifest(path, signal) {
+    const value = await this.request(path, signal);
     if (!Array.isArray(value.regions)) throw new Error('지역 정보가 올바르지 않습니다.');
     return { ...value, regions: value.regions.map(normalizeRegionSearchArea) };
+  }
+
+  async latestManifest(signal, recover) {
+    const now = Date.now();
+    // A missing shard may indicate an expired release. Try the canonical
+    // URL too, but never replace a newer observation with a stale edge hit.
+    let received = false;
+    let failure;
+    for (const path of [minuteManifest(now), 'manifest.json']) {
+      try {
+        const next = await this.readManifest(path, signal);
+        const coverage = coverageOf(next);
+        const generated = Date.parse(next.generatedAt);
+        if (next.mode !== 'snapshot' || !next.regions.length || !coverage ||
+            !Number.isFinite(generated) || Math.max(coverage,generated) > Date.now() + 60000 ||
+            next.regions.some(entry => !entry?.code || !entry.path?.startsWith('releases/'))) {
+          throw new Error('배포된 충전소 자료의 버전과 확인 시각을 확인해 주세요.');
+        }
+        received = true;
+        const previous = coverageOf(this.lastManifest);
+        if (coverage > previous || (coverage === previous && generated >= Date.parse(this.lastManifest.generatedAt))) {
+          this.lastManifest = next;
+        }
+        if (!recover && coverage >= previous && now - coverage <= 600000) break;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        failure = error;
+      }
+    }
+    if (!received) throw failure;
+    return this.lastManifest;
   }
 
   async fees(signal) {
@@ -145,7 +192,7 @@ export class DataClient {
     if (!task) {
       task = this.request(entry.path, signal).then(data => {
         if (!Array.isArray(data.stations) || String(data.regionCode) !== code) throw new Error('지역 충전소 정보를 확인할 수 없습니다.');
-        const normalized = { ...data, regionCode: code, stations: data.stations.map(station => ({ ...station, id: String(station.id), regionCode: String(station.regionCode), chargers: (station.chargers || []).map(charger => ({ ...charger, id: String(charger.id), type: String(charger.type).padStart(2, '0'), status: String(charger.status ?? '0') })) })) };
+        const normalized = { ...data, sourcePath: entry.path, regionCode: code, stations: data.stations.map(station => ({ ...station, id: String(station.id), regionCode: String(station.regionCode), chargers: (station.chargers || []).map(charger => ({ ...charger, id: String(charger.id), type: String(charger.type).padStart(2, '0'), status: String(charger.status ?? '0') })) })) };
         for (const key of this.cache.keys()) if (key.startsWith(`${code}:`) && key !== cacheKey) this.cache.delete(key);
         this.cache.set(cacheKey, normalized);
         // Limit memory when users pan across many provinces. Fetches can reuse the HTTP cache.

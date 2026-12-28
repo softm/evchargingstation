@@ -4,6 +4,7 @@ import { summarizeCollection } from '../public/js/data-status-model.js';
 import { validAdUnit } from '../public/js/ads.js';
 import { unpackSearchIndex } from '../public/js/national-search.js';
 import vm from 'node:vm';
+import {workerData} from './worker-data.mjs';
 import {buildAdConfig} from './ad-config.mjs';
 
 const rawUrl = process.env.DEPLOYMENT_URL || process.argv[2];
@@ -12,15 +13,19 @@ const base = new URL(rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`);
 if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
   throw new Error('Deployment URL must be a public HTTP(S) path without credentials or query parameters.');
 }
+if (base.hostname==='ev.softm.net') base.protocol='https:';
 const expectedRevision = process.env.EXPECTED_REVISION || '';
 const attempts = Number(process.env.DEPLOYMENT_CHECK_ATTEMPTS || 8);
 if (!Number.isInteger(attempts) || attempts < 1 || attempts > 12) throw new Error('Invalid retry count.');
 
 async function get(resource, json = false) {
-  const url = new URL(resource, base);
+  const fromWorker=resource.startsWith('data/');
+  const url = fromWorker ? new URL(resource.slice(5),workerData) : new URL(resource,base);
+  if(fromWorker && !url.href.startsWith(workerData)) throw Error('Unexpected data path');
   // Ask the CDN for the currently published release, not a cached previous build.
   url.searchParams.set('verify', `${expectedRevision.slice(0, 12) || 'current'}-${Date.now()}`);
-  const response = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { 'Cache-Control': 'no-cache' } });
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect:fromWorker?'error':'follow',headers: { 'Cache-Control': 'no-cache', ...(fromWorker?{Origin:base.origin}:{}) } });
+  if (fromWorker && !['*',base.origin].includes(response.headers.get('access-control-allow-origin'))) throw Error('Data CORS mismatch');
   if (!response.ok) throw new Error(`${resource}: HTTP ${response.status}`);
   return json === 'bytes' ? new Uint8Array(await response.arrayBuffer()) : json ? response.json() : response.text();
 }
@@ -32,6 +37,10 @@ async function verify() {
     get('js/ads.js'), get('css/ads.css'), get('ad-config.js'), get('privacy.html'), get('js/station-details.js'), get('css/details.css')
   ]);
   if (!html.includes('id="appLayout"') || !html.includes('./js/app.js')) throw new Error('Published root is not the charging app.');
+  const settings={window:{}};
+  vm.runInNewContext(await get('config.js'),settings,{timeout:1000});
+  const config=settings.window.EV_CONFIG;
+  if (build.dataBaseUrl!==workerData || config?.apiBaseUrl || config?.dataBaseUrl!==workerData) throw Error('Wrong public data address');
   if (!build.sourceRevision) throw new Error('Published build has no source revision.');
   if (expectedRevision && build.sourceRevision !== expectedRevision) throw new Error('Published revision does not match this workflow.');
   if (expectedRevision && !html.includes(`./js/app.js?v=${expectedRevision}`)) throw new Error('Published entrypoint has no release cache version.');
@@ -98,6 +107,34 @@ async function verify() {
     }
   }
   if (manifest.mode === 'unconfigured') console.warn('Site is published; official data remains unconfigured.');
+  if(base.origin==='https://ev.softm.net'){
+    const [sitemap,robots,guide,regions,guideText]=await Promise.all(
+      ['sitemap.xml','robots.txt','guide/','region/','llms.txt'].map(resource=>get(resource))
+    );
+    const locs=xml=>[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
+    const urls=[];
+    if(sitemap.includes('<sitemapindex')){
+      for(const url of locs(sitemap)){
+        if(!url.startsWith(base.href)||!/^sitemap-\d+\.xml$/.test(url.slice(base.href.length)))throw Error('Unexpected sitemap shard');
+        urls.push(...locs(await get(url)));
+      }
+    }else urls.push(...locs(sitemap));
+    if(!urls.length||new Set(urls).size!==urls.length||urls.some(url=>!url.startsWith(base.href))||
+       !robots.includes('Sitemap: '+base.href+'sitemap.xml')||!guideText.includes(base.href+'guide/'))
+      throw Error('Published SEO discovery files do not match the production domain');
+    const checkPage=(content,route,type)=>{
+      const blocks=[...content.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+      if(!content.includes('rel="canonical" href="'+base.href+route+'"')||
+         !blocks.some(m=>JSON.parse(m[1])['@type']===type)) throw Error('SEO verification failed: '+route);
+    };
+    checkPage(html,'','WebSite');
+    checkPage(guide,'guide/','FAQPage');
+    checkPage(regions,'region/','BreadcrumbList');
+    const entry=urls.find(url=>url.startsWith(base.href+'region/')&&url!==base.href+'region/');
+    if(manifest.totalStations>0 && manifest.mode!=='demo' && !entry) throw Error('Missing regional pages');
+    if(entry) checkPage(await get(entry),entry.slice(base.href.length),'ItemList');
+    console.log('Published SEO URLs:',urls.length,'origin:',base.origin);
+  }
   console.log(JSON.stringify({ url: base.href, sourceRevision: build.sourceRevision, dataMode: manifest.mode,
     stations: manifest.totalStations, chargers: manifest.totalChargers,
     tariffs: fees.operators.length, feeMode: fees.mode,

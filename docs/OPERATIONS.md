@@ -1,5 +1,8 @@
 # 충전한눈 운영과 배포
 
+> 운영 경로 변경 · 2026-12-28 KST
+> [Worker 저장소의 수집 작업](https://github.com/softm/evchargingstation-worker/actions/workflows/collect-and-deploy.yml)이 전국 원본, 검색 인덱스, 요금, 256개 등록부를 [전용 데이터 주소](https://softm.github.io/evchargingstation-worker/data/manifest.json)에 게시한다. 웹의 deploy-web.yml은 UI와 SEO만 게시한다. 이전 웹 수집 경로와 실행 이력은 과거 운영 기록이다.
+
 ## 운영 구조
 
 ```mermaid
@@ -31,7 +34,7 @@ flowchart TD
 | 소스 브랜치 | main |
 | Pages Source | GitHub Actions |
 | 빌드 디렉터리 | dist |
-| 유일한 배포 워크플로 | .github/workflows/collect-and-deploy.yml |
+| 유일한 배포 워크플로 | .github/workflows/deploy-web.yml |
 | 동시 실행 제한 | evchargingstation-pages, 진행 중 수집 취소 안 함 |
 
 현재 소스는 별도 결제, 회원 등록, GPS 자동 요청 없이 시작합니다. 사용자의 현재 위치는 현재 위치 버튼을 눌렀을 때만 브라우저가 요청합니다. 즐겨찾기는 이용자의 브라우저에 저장합니다.
@@ -99,7 +102,7 @@ API에는 과거 전체 변경 이력을 되짚는 cursor가 없습니다. 10분
 
 ## 진단 링크
 
-- [워크플로 실행 기록](https://github.com/softm/evchargingstation/actions/workflows/collect-and-deploy.yml)
+- [워크플로 실행 기록](https://github.com/softm/evchargingstation-worker/actions/workflows/collect-and-deploy.yml)
 - [Actions Secret 설정](https://github.com/softm/evchargingstation/settings/secrets/actions)
 - [Actions Variable 설정](https://github.com/softm/evchargingstation/settings/variables/actions)
 - [Pages 설정](https://github.com/softm/evchargingstation/settings/pages)

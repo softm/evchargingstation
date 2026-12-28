@@ -1,6 +1,8 @@
+import {gridCluster} from '../vendor/hannun-map/markers.mjs';
+import {createViewportResearch} from '../vendor/hannun-map/controller.mjs';
 /** SOFTM-EV-MAP START 날짜:20261019 : 돌봄한눈의 선택 위치 보존과 배치 계산을 두 실제 지도 제공자에 공통 적용 */
-import '../vendor/homecare/care-popup-geometry.js';
-import '../vendor/homecare/map-marker-placement.js';
+import * as geometry from '../vendor/hannun-map/popup.mjs';
+import * as placement from '../vendor/hannun-map/placement.mjs';
 
 const INITIAL_CENTER = Object.freeze({ lat: 37.5665, lng: 126.978 });
 export const DEFAULT_BROWSE_ZOOM = 15;
@@ -47,7 +49,9 @@ export function escapeHtml(value) {
 }
 
 /** SOFTM-EV-VIEWPORT START 날짜:20261019 : 선택 이후 늦은 idle·크기 변경이 목록과 번호를 다시 바꾸지 않도록 실제 탐색 요청만 소비 */
+export const usesViewport = (region, areaRequested = false) => region === 'auto' || areaRequested;
 export function createViewportGate() {
+  let expectedZoom;
   let preserved = false;
   let pending = null;
   function consumeChange() {
@@ -57,6 +61,15 @@ export function createViewportGate() {
     return source;
   }
   return {
+    expectZoom(zoom) { expectedZoom = zoom; },
+    observeZoom(zoom) {
+      if (!Number.isFinite(zoom)) return;
+      if (Number.isFinite(expectedZoom) && zoom !== expectedZoom) {
+        preserved = false;
+        pending = 'user';
+      }
+      expectedZoom = zoom;
+    },
     preserve() { preserved = true; pending = null; },
     userChange(source) { preserved = false; pending = source === 'programmatic' ? source : 'user'; },
     resize() { if (!preserved && !pending) pending = 'resize'; },
@@ -68,12 +81,16 @@ export function createViewportGate() {
 /** SOFTM-EV-VIEWPORT END */
 
 export const markerScale = zoom => zoom < 14 ? 'dot' : zoom < 16 ? 'pin' : zoom < 18 ? 'name' : 'detail';
+// Allow space for a full status pill plus the lock, tail and touch gap.
+export const densePins = (count, width, height) => count > 0 && count * 88 * 52 > width * height;
+export function pinPriority(model) {
+  if (model.selected) return 5000;
+  if (model.rank) return 4500 - model.rank;
+  return (model.tone === 'available' ? 2000 : 0) + Math.max(0, 1000 - model.number);
+}
 export const markerDetailLevel = zoom => zoom >= 18 ? 2 : zoom >= 16 ? 1 : 0;
-export const labelBudget = (zoom, width = 800, height = 600) => {
-  if (!(width > 0 && height > 0)) return 0;
-  const cap = zoom < 12 ? 6 : zoom < 14 ? 12 : zoom < 16 ? 24 : 40;
-  return Math.max(1, Math.min(cap, Math.floor(width * height / (zoom < 12 ? 50000 : zoom < 14 ? 35000 : zoom < 16 ? 24000 : 16000))));
-};
+import {labelBudget} from '../vendor/hannun-map/markers.mjs';
+export {labelBudget};
 export const compareMarkerLabels = (a, b, retained = new Map()) => Number(b.selected) - Number(a.selected)
   || Number(retained.has(b.id)) - Number(retained.has(a.id)) || a.id.localeCompare(b.id);
 // SOFTM-EV-MARKER-SCALE 날짜:20261021 : 돌봄한눈처럼 이름을 먼저 확보하고 남는 공간에서 상태·출력 정보를 확장
@@ -84,8 +101,8 @@ export function planMarkerLabels(candidates, bounds, controls, pins, retained, b
   let remaining = budget;
   for (const item of ordered) {
     if (!item.selected && remaining <= 0) continue;
-    let result = globalThis.CareMarkerPlacement.fit(item.rects.slice(0, 1), item.pin, bounds, obstacles(item.id), retained.get(item.id));
-    if (!result && item.selected) result = globalThis.CareMarkerPlacement.fit(item.rects.slice(0, 1), item.pin, bounds, controls);
+    let result = placement.fit(item.rects.slice(0, 1), item.pin, bounds, obstacles(item.id), retained.get(item.id));
+    if (!result && item.selected) result = placement.fit(item.rects.slice(0, 1), item.pin, bounds, controls);
     if (!result) continue;
     placements.set(item.id, result);occupied.set(item.id, result.rect);
     if (!item.selected) remaining--;
@@ -93,12 +110,26 @@ export function planMarkerLabels(candidates, bounds, controls, pins, retained, b
   for (const item of ordered) {
     const previous = placements.get(item.id);
     if (!previous) continue;
-    const result = globalThis.CareMarkerPlacement.fit(item.rects, item.pin, bounds, obstacles(item.id), previous.side) || previous;
+    const result = placement.fit(item.rects, item.pin, bounds, obstacles(item.id), previous.side) || previous;
     placements.set(item.id, result);occupied.set(item.id, result.rect);
   }
   return placements;
 }
 const nonNegativeCount = value => Number.isInteger(value) && value >= 0 ? value : null;
+
+// Text and SVG share a single status key across zoom levels and map providers.
+const pinStates = new Map([
+  ['available', ['충전 대기', 'M4 12l5 5L20 6']],
+  ['charging', ['충전 중', 'M14 2L4 14h7l-1 8 10-13h-7z']],
+  ['unavailable', ['불가', 'M5 5l14 14M5 19L19 5']],
+  ['stopped', ['중지', 'M5 5h14v14H5z']],
+  ['maintenance', ['점검', 'M14 4a6 6 0 0 0-3 7L3 19l2 2 8-8a6 6 0 0 0 7-7l-4 4-3-3 4-4z']],
+  ['reserved', ['예약', 'M12 3a9 9 0 1 0 .1 0M12 7v5l4 2']],
+  ['offline', ['통신 이상', 'M12 3L2 21h20zM12 10v4m0 3v.1']],
+  ['unknown', ['미확인', 'M7 8a5 5 0 1 1 8 4q-3 1-3 4m0 4v.1']]
+]);
+const speedNames = new Map([['slow','완속'], ['medium','중속'], ['fast','급속'], ['fastPlus','급속+'], ['ultra','초급속']]);
+const pinIcon = path => `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
 
 export function buildMarkerModels(stations, { selectedId, summaries = new Map() } = {}) {
   const seen = new Set();
@@ -109,21 +140,28 @@ export function buildMarkerModels(stations, { selectedId, summaries = new Map() 
     const summary = typeof summaries?.get === 'function' ? summaries.get(station.id) ?? summaries.get(id) : summaries?.[id];
     const total = nonNegativeCount(summary?.total);
     const available = nonNegativeCount(summary?.available);
-    const confirmed = total != null && available != null && available <= total;
-    const tone = confirmed && ['available', 'charging', 'unavailable', 'unknown', 'restricted'].includes(summary?.tone) ? summary.tone : 'unknown';
-    const label = String(summary?.label || '상태 미확인');
     const matching = nonNegativeCount(summary?.matching);
+    const status = summary?.markerStatus ?? summary?.tone;
+    const confirmed = total > 0 && available != null && available <= (matching ?? total)
+      && (matching == null || (matching > 0 && matching <= total)) && (status === 'available') === (available > 0);
+    const tone = confirmed && pinStates.has(status) ? status : 'unknown';
+    const restricted = station.restricted === true;
+    const speed = tone === 'available' && Number.isFinite(summary.waitingPower) && summary.waitingPower > 0
+      && speedNames.has(summary.waitingBand) ? `${speedNames.get(summary.waitingBand)} ${summary.waitingPower}kW` : '';
+    const label = [restricted && '이용 제한', matching != null && matching < total && '조건 일치 ' + matching + '기', summary?.label || '상태 미확인', speed && '대기 최대 ' + speed].filter(Boolean).join(' · ');
     const power = Number.isFinite(summary?.maxPower) && summary.maxPower > 0 ? summary.maxPower : null;
     const facts = [`전체 ${total !== null ? `${total}기` : '기수 미확인'}`];
     if (matching !== null && total !== null && matching < total) facts.push(`조건 일치 ${matching}기`);
     if (power !== null) facts.push(`조건 최대 ${power}kW`);
     const number = index + 1;
     return [{ id, station, number, rank: number <= 5 ? number : null, selected: String(selectedId ?? '') === id, tone,
+      restricted, available, total, speed,
       count: total !== null ? `${total}기` : '—', label, facts: facts.join(' · ') }];
   });
 }
 
 /** SOFTM-EV-MARKER-CULL START 날짜:20261019 : 전국 자료를 DOM 마커로 한 번에 만들지 않되 선택 위치와 원래 목록 순번을 보존 */
+export const markerBudget = zoom => zoom < 14 ? 380 : 800;
 export function selectMarkerModels(stations, bounds, { selectedId, summaries = new Map(), limit = 600, padding = 0.12 } = {}) {
   const box = normalizeBounds(bounds);
   const cap = Math.max(1, Math.min(800, Math.floor(Number(limit) || 600)));
@@ -146,13 +184,33 @@ export function selectMarkerModels(stations, bounds, { selectedId, summaries = n
     if (within(box, station)) {
       visibleCount += 1;
       candidateCount += 1;
-      if (visible.length < cap) visible.push(record);
+      visible.push(record);
     } else if (within(padded, station)) {
       candidateCount += 1;
       if (buffer.length < cap) buffer.push(record);
     }
   }
-  const picked = [...visible];
+  // Keep the leading ranks, then take turns across occupied viewport cells.
+  const picked = visible.slice(0, visible.length <= cap ? cap : Math.min(5, cap));
+  if (picked.length < cap && visible.length > cap) {
+    const side = Math.floor(Math.sqrt(cap - picked.length));
+    const cell = gridCluster(1);
+    const view = {zoom: 0};
+    const axis = (v, lo, hi) => Math.min(side - 1, side * (v - lo) / (hi - lo || 1));
+    const groups = new Map();
+    for (let i = picked.length; i < visible.length; i++) {
+      const row = visible[i], {lat, lng} = row.station;
+      const key = cell({x:axis(lng,box.west,box.east), y:axis(lat,box.south,box.north)}, view);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (let depth = 0; picked.length < cap; depth++) {
+      for (const group of groups.values()) {
+        if (group[depth]) picked.push(group[depth]);
+        if (picked.length === cap) break;
+      }
+    }
+  }
   if (selected && !picked.some(record => record.id === selected.id)) {
     if (picked.length >= cap) picked.pop();
     picked.push(selected);
@@ -174,10 +232,15 @@ export function selectMarkerModels(stations, bounds, { selectedId, summaries = n
 
 export function markerHtml(model) {
   const rank = Number.isInteger(model.rank) && model.rank >= 1 && model.rank <= 5 ? model.rank : null;
-  const description = `${rank ? `${rank}위. ` : ''}${model.station.name || '이름 미제공 충전소'}. ${model.label}. 총 ${model.count}`;
+  const [stateText, path] = pinStates.get(model.tone) ?? pinStates.get('unknown');
+  const ratio = model.tone === 'available' || model.tone === 'charging';
+  const value = ratio ? `<strong>${model.available}</strong><small>/${model.total}</small>` : stateText;
+  const lock = model.restricted ? `<span class="ev-pin-lock" aria-hidden="true">${pinIcon('M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2')}</span>` : '';
+  const speed = model.speed ? `<span class="ev-pin-speed" aria-hidden="true">${escapeHtml(model.speed)}</span>` : '';
+  const description = `${rank ? `${rank}위. ` : ''}${model.station.name || '이름 미제공 충전소'}. ${stateText}. ${model.label}. 총 ${model.count}`;
   const rankClass = rank ? ` is-ranked ev-map-pin--rank-${rank}` : '';
   const rankBadge = rank ? `<span class="ev-map-pin-rank" aria-hidden="true">${rank}위</span>` : '';
-  return `<div class="ev-map-marker${rank ? ' ev-map-marker--ranked' : ''}"><button type="button" class="ev-map-pin ev-map-pin--${model.tone}${rankClass}${model.selected ? ' is-selected' : ''}" data-station-id="${escapeHtml(model.id)}" aria-label="${escapeHtml(description)}" aria-pressed="${model.selected}" title="${escapeHtml(description)}">${rankBadge}<span class="ev-map-pin-symbol" aria-hidden="true">⚡</span><span class="ev-map-pin-count" aria-hidden="true">${escapeHtml(model.count)}</span><span class="ev-map-pin-label" data-label-level="0" aria-hidden="true" hidden><span class="ev-map-label-title">${escapeHtml(model.station.name || '이름 미제공 충전소')}</span><span class="ev-map-label-context">${escapeHtml(model.label)}</span><span class="ev-map-label-detail">${escapeHtml(model.facts || '')}</span></span></button></div>`;
+  return `<div class="ev-map-marker${rank ? ' ev-map-marker--ranked' : ''}"><button type="button" class="ev-map-pin ev-map-pin--${model.tone}${rankClass}${model.selected ? ' is-selected' : ''}" data-station-id="${escapeHtml(model.id)}" aria-label="${escapeHtml(description)}" aria-pressed="${model.selected}" title="${escapeHtml(description)}">${rankBadge}${lock}${pinIcon(path)}<span class="ev-map-pin-count" aria-hidden="true">${value}</span>${speed}<span class="ev-map-pin-label" data-label-level="0" aria-hidden="true" hidden><span class="ev-map-label-title">${escapeHtml(model.station.name || '이름 미제공 충전소')}</span><span class="ev-map-label-context">${escapeHtml(model.label)}</span><span class="ev-map-label-detail">${escapeHtml(model.facts || '')}</span></span></button></div>`;
 }
 
 function mapError(code, message, recoverable = true) {
@@ -258,27 +321,34 @@ function installStyles() {
     .ev-leaflet-icon{background:transparent;border:0}.ev-map-marker{position:relative;width:64px;height:44px;pointer-events:none}
     .ev-map-pin{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:4px;min-width:48px;height:32px;padding:4px 7px;overflow:visible;border:2px solid white;border-radius:16px;background:#718078;color:white;box-shadow:0 2px 5px #123a2840;cursor:pointer;font:700 12px/1.2 system-ui,sans-serif;white-space:nowrap;pointer-events:auto}
     .ev-map-pin:after{content:"";position:absolute;bottom:-6px;left:calc(50% - 5px);width:8px;height:8px;background:inherit;border-right:2px solid white;border-bottom:2px solid white;transform:rotate(45deg)}
-    .ev-map-pin--available{background:#13a67c}.ev-map-pin--charging{background:#5982fc}.ev-map-pin--unavailable{background:#f15c5c}.ev-map-pin--unknown{background:#f4a22a}.ev-map-pin--restricted{background:#757e90}
-    .ev-map-pin-symbol{display:none;font-size:13px;line-height:1}
-    .ev-map-pin-count{font-size:12px;letter-spacing:-.2px}.ev-map-pin.is-selected{outline:3px solid #164937;outline-offset:2px;box-shadow:0 0 0 7px #ffffffc9,0 5px 16px #163f3040}
-    .ev-map-pin.is-ranked{bottom:8px;min-width:58px;height:38px;padding:4px 9px 4px 7px;border-width:3px;border-radius:20px;background:#ff9418;box-shadow:0 0 0 3px #ffc04a66,0 6px 14px #a957243d;animation:ev-rank-bounce 1.45s cubic-bezier(.34,1.56,.64,1) infinite;transform-origin:50% 100%}
-    .ev-map-pin.is-ranked::before{content:"";position:absolute;inset:-8px;border:2px solid #ffb32870;border-radius:24px;opacity:.45;pointer-events:none}
-    .ev-map-pin.is-ranked .ev-map-pin-symbol{display:none}.ev-map-pin.is-ranked .ev-map-pin-count{font-size:10px;font-weight:800;opacity:.92}
-    .ev-map-pin-rank{font-size:15px;font-weight:900;letter-spacing:-.5px}.ev-map-pin--rank-1{min-width:66px;height:44px;background:#f08a00;animation-delay:0s}.ev-map-pin--rank-1 .ev-map-pin-rank{font-size:18px}
-    .ev-map-pin--rank-2{animation-delay:.11s}.ev-map-pin--rank-3{animation-delay:.22s}.ev-map-pin--rank-4{animation-delay:.33s}.ev-map-pin--rank-5{animation-delay:.44s}
+    .ev-map-pin{box-sizing:border-box;width:max-content;background:#a14b04;font-variant-numeric:tabular-nums}
+    .ev-map-pin--available{background:#08785b}.ev-map-pin--charging{background:#2358bf}
+    .ev-map-pin--unavailable,.ev-map-pin--maintenance,.ev-map-pin--stopped{background:#be3540}
+    .ev-map-pin--reserved{background:#7140b5}
+    .ev-map-pin svg{display:block;flex:none;pointer-events:none}
+    .ev-map-pin-count{position:relative;z-index:1;font-size:12px}
+    .ev-map-pin-count strong{font-size:15px}.ev-map-pin-count small{font-size:11px}
+    .ev-map-pin.is-selected{outline:3px solid #164937;outline-offset:2px;box-shadow:0 0 0 7px #ffffffc9,0 5px 16px #163f3040}
+    .ev-map-pin.is-ranked{min-width:56px;animation:ev-rank-bounce 1.45s ease-in-out infinite;transform-origin:50% 100%}
+    .ev-map-pin-rank,.ev-pin-lock{position:absolute;top:-15px;display:grid;place-items:center;height:18px;border:2px solid white;border-radius:20px;box-shadow:0 1px 3px #13253450;box-sizing:content-box}
+    .ev-map-pin-rank{left:-10px;background:#ffd35c;color:#342506;font:800 11px/1 system-ui;padding:0 4px}
+    .ev-pin-lock{right:-9px;width:18px;background:#243244;color:white}
+    .ev-pin-lock svg{width:13px;height:13px}
+    .ev-pin-speed{display:none}
+    .ev-map-host[data-marker-scale="detail"] .ev-pin-speed{display:block;border-left:1px solid #ffffff85;padding-left:4px;font-size:10px}
     @keyframes ev-rank-bounce{0%,100%{transform:translateX(-50%) translateY(0) scale(1)}18%{transform:translateX(-50%) translateY(-9px) scale(1.08,.94)}34%{transform:translateX(-50%) translateY(0) scale(.97,1.04)}50%{transform:translateX(-50%) translateY(-4px) scale(1.03,.98)}66%{transform:translateX(-50%) translateY(0) scale(1)}}
-    .ev-map-pin-label{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:max-content;max-width:220px;padding:5px 8px;overflow:hidden;text-overflow:ellipsis;border:1px solid #dce7e1;border-radius:8px;background:#fffffff5;color:#1b3b2c;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px #153e2814;pointer-events:auto;cursor:pointer;text-align:left}
+    .ev-map-pin-label{position:absolute;left:50%;bottom:calc(100% + 15px);transform:translateX(-50%);width:max-content;max-width:220px;padding:5px 8px;overflow:hidden;text-overflow:ellipsis;border:1px solid #dce7e1;border-radius:8px;background:#fffffff5;color:#1b3b2c;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px #153e2814;pointer-events:auto;cursor:pointer;text-align:left}
     .ev-map-label-title{display:block;overflow:hidden;text-overflow:ellipsis}.ev-map-label-context,.ev-map-label-detail{display:none;white-space:normal;font-size:11px;line-height:1.5;font-weight:500}
     .ev-map-pin-label[data-label-level="1"] .ev-map-label-context,.ev-map-pin-label[data-label-level="2"] .ev-map-label-context{display:block;margin-top:4px;color:#346255}
     .ev-map-pin-label[data-label-level="2"] .ev-map-label-detail{display:block;margin-top:4px;padding-top:4px;border-top:1px solid #e3eae8;color:#53655f}
     .ev-map-pin-label:not([data-label-level="0"]){max-width:220px;padding:7px 9px}
-    .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked){bottom:0;transform:translate(-50%,50%);width:12px;min-width:12px;height:12px;min-height:12px;padding:0;gap:0;border-radius:50%;box-shadow:none}
-    .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked)::after{display:none}
+    .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked){bottom:0;transform:translate(-50%,50%);width:24px;min-width:24px;height:24px;padding:0}
+    .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked)::after,
     .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-map-pin-count{display:none}
-    .ev-map-host[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked){width:26px;min-width:26px;height:26px;padding:0;border-radius:50%}
-    .ev-map-host[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-map-pin-symbol{display:block}
-    .ev-map-host[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-map-pin-count{display:none}
-    .ev-map-host[data-marker-scale="name"] .ev-map-pin:not(.is-selected):not(.is-ranked){min-width:38px;height:30px}
+    .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-ranked):not(.is-selected) .ev-pin-lock{width:14px;height:14px;top:-12px;right:-11px}
+    .ev-map-host.ev-map-dense[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked){width:26px;min-width:26px;height:26px;padding:0}
+    .ev-map-host.ev-map-dense[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-map-pin-count{display:none}
+    .ev-map-host.ev-map-dense[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-pin-lock{width:14px;height:14px;top:-11px;right:-10px}
     .ev-map-host[data-marker-scale="dot"] .ev-map-pin-label{max-width:116px;font-size:11px;padding:3px 5px}
     .ev-map-host[data-marker-scale="pin"] .ev-map-pin-label{max-width:140px}
     .ev-map-host.ev-map-dense .ev-map-pin:not(.is-selected):not(.is-ranked){box-shadow:none}
@@ -311,8 +381,8 @@ function leafletEngine(L, canvas, { userChange, settled, select, background, til
     getCenter() { const point = map.getCenter(); return { lat: point.lat, lng: point.lng }; },
     getZoom() { return map.getZoom(); },
     setView(point, zoom) { map.stop(); map.setView([point.lat, point.lng], zoom, { animate: false }); },
-    add(model) { const marker = L.marker([model.station.lat, model.station.lng], { icon: icon(model), keyboard: false, bubblingMouseEvents: false, zIndexOffset: model.selected ? 5000 : model.rank ? 4500 - model.rank : 0 }).addTo(map); marker.on('click', event => { event.originalEvent?.stopPropagation?.(); select(model.id); }); return marker; },
-    update(marker, model) { marker.setLatLng([model.station.lat, model.station.lng]); marker.setIcon(icon(model)); marker.setZIndexOffset(model.selected ? 5000 : model.rank ? 4500 - model.rank : 0); },
+    add(model) { const marker = L.marker([model.station.lat, model.station.lng], { icon: icon(model), keyboard: false, bubblingMouseEvents: false, zIndexOffset: pinPriority(model) }).addTo(map); marker.on('click', event => { event.originalEvent?.stopPropagation?.(); select(model.id); }); return marker; },
+    update(marker, model) { marker.setLatLng([model.station.lat, model.station.lng]); marker.setIcon(icon(model)); marker.setZIndexOffset(pinPriority(model)); },
     remove(marker) { marker.remove(); },
     addLocation(point) { return L.marker([point.lat, point.lng], { icon: L.divIcon({ html: '<div class="ev-map-current"></div>', className: 'ev-leaflet-icon', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: 6000 }).addTo(map); },
     resize() { map.invalidateSize({ animate: false, pan: false, debounceMoveend: true }); },
@@ -350,8 +420,8 @@ function naverEngine(N, canvas, { userChange, settled, select, background }) {
     getCenter() { const point = map.getCenter(); return { lat: point.lat(), lng: point.lng() }; },
     getZoom() { return map.getZoom(); },
     setView(point, zoom) { map.stop(); map.updateBy(new N.LatLng(point.lat, point.lng), zoom); },
-    add(model) { const marker = new N.Marker({ map, position: new N.LatLng(model.station.lat, model.station.lng), title: `${model.number}. ${model.station.name}`, icon: icon(model), zIndex: model.selected ? 5000 : model.rank ? 4500 - model.rank : model.number }); N.Event.addListener(marker, 'click', () => select(model.id)); ownedMarkers.add(marker); return marker; },
-    update(marker, model) { marker.setPosition(new N.LatLng(model.station.lat, model.station.lng)); marker.setIcon(icon(model)); marker.setZIndex(model.selected ? 5000 : model.rank ? 4500 - model.rank : model.number); },
+    add(model) { const marker = new N.Marker({ map, position: new N.LatLng(model.station.lat, model.station.lng), title: `${model.number}. ${model.station.name}`, icon: icon(model), zIndex: pinPriority(model) }); N.Event.addListener(marker, 'click', () => select(model.id)); ownedMarkers.add(marker); return marker; },
+    update(marker, model) { marker.setPosition(new N.LatLng(model.station.lat, model.station.lng)); marker.setIcon(icon(model)); marker.setZIndex(pinPriority(model)); },
     remove(marker) { N.Event.clearInstanceListeners(marker); marker.setMap(null); ownedMarkers.delete(marker); },
     addLocation(point) { const marker = new N.Marker({ map, position: new N.LatLng(point.lat, point.lng), title: '내 위치', clickable: false, zIndex: 6000, icon: { content: '<div class="ev-map-current"></div>', size: new N.Size(18, 18), anchor: new N.Point(9, 9) } }); ownedMarkers.add(marker); return marker; },
     resize() { map.autoResize(); },
@@ -387,7 +457,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
   let requestedView = { point: INITIAL_CENTER, zoom: DEFAULT_BROWSE_ZOOM };
   let locationPoint = null;
   let locationMarker = null;
-  let boundsTimer = 0;
+
   let drawTimer = 0;
   let densityMessage = '';
   let labelFrame = 0;
@@ -446,28 +516,39 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     if (!labelFrame && !destroyed) labelFrame = requestAnimationFrame(layoutLabels);
   }
 
+  function setInternalView(point, zoom) {
+    gate.expectZoom(zoom);
+    engine.setView(point, zoom);
+  }
+
   function settled() {
     if (destroyed) return;
+    gate.observeZoom(engine?.getZoom());
     if (engine) host.dataset.markerScale = markerScale(engine.getZoom());
+    host.dataset.mapType = engine?.getMapType?.() === 'satellite' ? 'hybrid' : 'normal';
     queueLabels();
     clearTimeout(drawTimer);
     drawTimer = setTimeout(draw, 80);
-    clearTimeout(boundsTimer);
-    boundsTimer = setTimeout(() => {
+    areaSearch.drag();
+    areaSearch.idle();
+  }
+  const areaSearch = createViewportResearch({
+    delay: 400, enabled: () => !destroyed, prepare() {},
+    search() {
       if (!engine || destroyed || !canvas.clientWidth || !canvas.clientHeight) return;
       const bounds = engine.getBounds();
       if (bounds) {
         const source = gate.consumeChange();
         if (source) onBoundsChange(bounds, { source });
       }
-    }, 350);
-  }
+    }
+  });
 
   function userChange(source) {
     if (destroyed) return;
     cancelAnimationFrame(focusFrame);
     gate.userChange(source);
-    clearTimeout(boundsTimer);
+    areaSearch.cancel();
     clearTimeout(drawTimer);
   }
 
@@ -481,9 +562,9 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     if (!engine || destroyed) return;
     host.dataset.markerScale = markerScale(engine.getZoom());
     const zoom = engine.getZoom();
-    const view = selectMarkerModels(rows, engine.getBounds(), { selectedId: selection, summaries, limit: zoom < 11 ? 160 : zoom < 14 ? 380 : 800 });
+    const view = selectMarkerModels(rows, engine.getBounds(), { selectedId: selection, summaries, limit: markerBudget(zoom) });
     const models = view.models;
-    host.classList.toggle('ev-map-dense', view.visibleCount > 500);
+    host.classList.toggle('ev-map-dense', densePins(view.visibleCount, host.clientWidth, host.clientHeight));
     densityMessage = view.limited ? `지도 ${models.length.toLocaleString()}곳 표시 · 확대하면 더 자세히 볼 수 있습니다` : '';
     if (tileErrors < 3) note.textContent = providerNote();
     const wanted = new Set(models.map(model => model.id));
@@ -509,7 +590,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     host.dataset.mapProvider = engine.provider;
     note.textContent = providerNote();
     note.title = fallbackReason || (engine.provider === 'naver' ? '네이버 지도' : 'OpenStreetMap 지도 데이터');
-    engine.setView(requestedView.point, requestedView.zoom);
+    setInternalView(requestedView.point, requestedView.zoom);
     draw();
     if (locationPoint) locationMarker = engine.addLocation(locationPoint);
   }
@@ -568,8 +649,9 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     event.stopPropagation();
     onSelect(pin.dataset.stationId);
   }, true);
-  listen(canvas, 'wheel', userChange, { capture: true, passive: true });
+  listen(canvas, 'wheel', () => { userChange(); settled(); }, { capture: true, passive: true });
   listen(canvas, 'touchstart', event => { if (event.touches.length > 1) userChange(); }, { capture: true, passive: true });
+  listen(canvas, 'touchend', () => { if (!gate.isPreserved()) settled(); }, { capture: true, passive: true });
   listen(canvas, 'dblclick', event => { if (!event.target.closest('.ev-map-pin')) userChange(); }, true);
   listen(canvas, 'keydown', event => {
     if (event.target.closest('.ev-map-pin')) return;
@@ -588,19 +670,19 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     setStations(stations, options = {}) { rows = Array.isArray(stations) ? stations : []; selection = options.selectedId ?? null; summaries = options.summaries || new Map(); draw(); },
     focus(station, { zoom = 15 } = {}) {
       if (!isCoordinate(station) || destroyed) return false;
-      clearTimeout(boundsTimer);
+      areaSearch.cancel();
       cancelAnimationFrame(focusFrame);
       gate.preserve();
       selection = station.id;
       requestedView = { point: { lat: station.lat, lng: station.lng }, zoom: Math.max(6, Math.min(19, Number.isFinite(zoom) ? zoom : 15)) };
-      engine?.setView(requestedView.point, requestedView.zoom);
+      if (engine) setInternalView(requestedView.point, requestedView.zoom);
       draw();
       focusFrame = requestAnimationFrame(() => {
         if (!engine || destroyed || !gate.isPreserved()) return;
         const mapRect = canvas.getBoundingClientRect();
         const covering = obstacles().filter(rect => rect.left < mapRect.right && rect.right > mapRect.left && rect.top < mapRect.bottom && rect.bottom > mapRect.top).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-        const point = globalThis.CarePopupGeometry.focusCenter(requestedView.point, engine.getBounds(), mapRect, covering, { top: 64, right: 64, bottom: 36, left: 28, gap: 20 });
-        if (isCoordinate(point)) engine.setView(point, requestedView.zoom);
+        const point = geometry.focusCenter(requestedView.point, engine.getBounds(), mapRect, covering, { top: 64, right: 64, bottom: 36, left: 28, gap: 20 });
+        if (isCoordinate(point)) setInternalView(point, requestedView.zoom);
         queueLabels();
       });
       return true;
@@ -613,14 +695,17 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     getMapType() { return engine?.getMapType?.() || 'normal'; },
     toggleMapType() {
       const type = engine?.toggleMapType?.();
+      if(type)host.dataset.mapType=type==='satellite'?'hybrid':'normal';
       if (type) { queueLabels(); settled(); }
       return type || false;
     },
-    setCenter(point, zoom) {
+    cancelAreaSearch() { areaSearch.cancel(); gate.preserve(); },
+    setCenter(point, zoom, { preserveResults = false } = {}) {
       if (!isCoordinate(point) || destroyed) return false;
       userChange('programmatic');
+      if (preserveResults) gate.preserve();
       requestedView = { point: { lat: point.lat, lng: point.lng }, zoom: Math.max(6, Math.min(19, Number.isFinite(zoom) ? zoom : engine?.getZoom() || 14)) };
-      engine?.setView(requestedView.point, requestedView.zoom);
+      if (engine) setInternalView(requestedView.point, requestedView.zoom);
       settled();
       return true;
     },
@@ -639,7 +724,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     },
     destroy() {
       destroyed = true;
-      clearTimeout(boundsTimer);
+      areaSearch.cancel();
       clearTimeout(drawTimer);
       cancelAnimationFrame(labelFrame);
       cancelAnimationFrame(focusFrame);
