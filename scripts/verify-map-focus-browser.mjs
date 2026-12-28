@@ -105,7 +105,11 @@ try{
       const [r,q,submit]=await Promise.all([region.boundingBox(),field.boundingBox(),panel.locator(':scope > button:last-child').boundingBox()]);
       assert.ok(r && q && submit && r.y+r.height<=q.y && q.y+q.height<=submit.y);
       assert.ok(submit.y+submit.height<=viewport.height+1,'submit must stay on screen');
-      await page.locator('.service-filters>button').click();
+      await panel.getByRole('button',{name:'주소·음성 검색',exact:true}).waitFor();
+      const apply=panel.locator(':scope > button:last-child');
+      assert.match(await apply.innerText(),/조회/);
+      await apply.click();
+      await panel.waitFor({state:'hidden'});
       await state(page,'focus');
 
       await page.screenshot({path:resolve(out,`map-focus-${name}.png`),fullPage:true});

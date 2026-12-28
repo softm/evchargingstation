@@ -114,6 +114,11 @@ with sync_playwright() as playwright:
             dock=page.locator(".service-ui > .hn-compare-restore")
             expect(tray).to_be_visible()
             expect(tray).to_have_css("position","absolute")
+            if width==390:
+                bar=page.locator('.hn-tools .hn-discovery-select').bounding_box()
+                tray_box=tray.bounding_box()
+                assert bar['y']+bar['height'] <= tray_box['y'], 'open compare tray covers result sort'
+                assert tray_box['y']+tray_box['height'] <= page.locator('.hn-bottomnav').bounding_box()['y']+1
             expect(tray.locator(".hn-compare-item")).to_have_count(i+1)
             expect(heart).to_have_attribute('aria-pressed','false')
             if i==1:
