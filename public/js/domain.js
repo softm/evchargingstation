@@ -64,7 +64,8 @@ function timestamp(value) {
 
 export function confirmation(charger, region, now = Date.now(), threshold = 600) {
   const observed = timestamp(charger.observedAt);
-  const coverage = region?.complete === false ? null : timestamp(region?.statusCoverageAt);
+  const regional = region?.complete === false ? null : timestamp(region?.statusCoverageAt);
+  const coverage = timestamp(charger.statusCoverageAt) ?? regional;
   const latestAllowed = now + 60000;
   const validObserved = observed !== null && observed <= latestAllowed ? observed : null;
   const validCoverage = coverage !== null && coverage <= latestAllowed ? coverage : null;

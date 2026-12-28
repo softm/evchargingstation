@@ -28,7 +28,13 @@ function render(manifest, build, fees, attempt, health) {
   notice.textContent = !result.hasData ? '아직 게시된 수집 데이터가 없습니다.' : problems.length ? '수집된 데이터를 표시합니다. 아래 확인 항목을 살펴보세요.' : result.statusFresh ? '수집 결과가 게시되어 있습니다. 최근 상태 수집 범위를 확인했습니다.' : '수집 결과가 게시되어 있습니다. 충전기 상태 갱신이 오래되어 현재 상태는 확인이 필요합니다.';
   const cards = [['충전소', result.stationTotal, '곳'], ['충전기', result.chargerTotal, '기'], ['수집 지역', result.regionCount, '개'], ['집계 대조', result.problems.length ? '확인 필요' : result.hasData ? '일치' : '대기', '']];
   $('dataSummary').innerHTML = cards.map(([label,value,unit]) => `<div class="metric"><p>${label}</p><strong>${typeof value === 'number' ? number(value) : esc(value ?? '미확인')}</strong><small>${unit}</small></div>`).join('');
-  const schedule = typeof build.scheduledCollectionEnabled === 'boolean' ? build.scheduledCollectionEnabled ? '활성 · 5분 간격 예약 (실행 지연 가능)' : '비활성' : '설정 확인 불가';
+  const minute=health?.minute;
+  const schedule=minute?.fresh&&health?.groupEnabled?'변경분 연동 중 · 시설 정보는 별도 수집':'Worker 저장소의 실행 이력 확인 · 예약 시각은 지연될 수 있음';
+  if(minute?.last?.result==='failed')problems.push('변경분 수집 실패 · '+minute.last.error);
+  if(minute?.fresh&&health?.groupEnabled&&!problems.length&&result.hasData){
+    notice.className='notice';
+    notice.textContent='전국 게시 자료와 변경분을 구분해 표시합니다. 그룹별 조회 시각은 화면에서 확인하세요.';
+  }
   const details = [
     ['제공 방식', {snapshot:'수집 시점 스냅샷',live:'수집 서버 연결',unconfigured:'데이터 연결 준비',demo:'가상 예시'}[manifest.mode] || '미확인'],
     ['시설 전체 수집 완료', time(result.collectedAt)],
@@ -36,6 +42,10 @@ function render(manifest, build, fees, attempt, health) {
     ['상태 연속 수집 기준', time(manifest.statusCoverageAt)],
     ['충전기 상태 신선도', result.statusFresh ? '최근 수집 범위 확인 · 개별 충전기 상태는 상세에서 확인' : '현재 상태 재확인 필요'],
     ['예약 자동 수집', schedule],
+    ['변경분 조회', health?.groupEnabled?'사용 가능':'기존 게시 자료와 직접 조회 사용'],
+    ['변경분 연속 확인 범위', minute?.coverageAt?time(minute.coverageAt):'미연결'],
+    ['변경분 최근 시도', minute?.last?time(new Date(minute.last.minute*60000).toISOString())+' · '+({ok:'성공',failed:'실패',running:'처리 중'}[minute.last.result]||'확인 필요')+' · '+(minute.last.error||'오류 기록 없음'):'이력 없음'],
+    ['변경분 처리량', minute?.last?number(minute.last.changes)+'건 · 누락 '+number(minute.last.missed)+'건 · 당일 호출 '+number(minute.last.used)+'회':'미확인'],
     ['최근 원본 수집 시도', `${time(attempt?.attemptedAt)} · ${attemptLabel}`],
     ['화면 자동 확인', '1분마다 게시된 자료 확인 · 원본 수집 실행과 별개'],
     ['충전소 직접 상태 조회 서버', health?.ready ? '연결 · 선택한 충전소 직접 조회 가능' : health?.code === 'UNCONFIGURED' ? '서버 배포됨 · API 인증키 연결 필요' : health?.code === 'URL_UNCONFIGURED' ? '서버 주소 미등록' : health?.code === 'DAILY_LIMIT' ? 'API 일일 조회 한도 초과' : '직접 조회 불가 · 기존 게시 자료 유지'],
