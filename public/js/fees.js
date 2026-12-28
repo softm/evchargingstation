@@ -67,3 +67,68 @@ export function facilityDetailName(station) {
   if (!code) return '';
   return FACILITY_DETAILS[code] || `상세 코드 ${code}`;
 }
+
+// Public operator schedule, independent of the KECO inventory and of site-specific prices.
+export const CHARGEV_STANDARD = Object.freeze({
+  member:Object.freeze({outlet:259,slow:295,medium:307,fast50:325,fast100:345,ultra:345}),
+  nonmember:470,
+  source:'https://www.gschargev.co.kr/pricing.html',
+});
+
+export function isChargeV(station) {
+  const name = String(station.operatorName || '').replace(/\s+|㈜|\(주\)/g,'').toUpperCase();
+  return name === 'GS차지비' || name === '지에스차지비';
+}
+
+// Reviewed KECO inventory, not the "no" column of the portal. See docs/CHARGER-FEES.md.
+const ac = Object.freeze({type:'02',kw:7,band:'slow',location:'지상층 F1 10번기둥'});
+const beomgye = new Map([
+  ['01',ac], ['02',ac], ['03',ac], ['04',ac], ['05',ac], ['06',ac], ['07',ac], ['08',ac],
+  ['09',{type:'04',kw:50,band:'fast50',location:'지상주차장 1층'}],
+]);
+
+const validTime = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s) &&
+  Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s.replace('Z','.000Z');
+
+function unitSource(source) {
+  if (typeof source !== 'string') return false;
+  try {
+    const url = new URL(source);
+    return url.origin === 'https://www.gschargev.co.kr' && source === url.origin + url.pathname &&
+      /^\/[a-zA-Z0-9_./-]+$/.test(url.pathname) && !['/pricing.html','/mobile/mobile_cost_notice'].includes(url.pathname);
+  } catch { return false; }
+}
+
+// Build one index per detail render. Missing prices never fall back to a standard rate.
+export function chargeVPrices(catalog, station, now = Date.now()) {
+  const result = new Map();
+  if (station.id !== 'PI313875' || station.operatorId !== 'PI' || !isChargeV(station) ||
+      station.regionCode !== '41' || station.address !== '경기도 안양시 동안구 시민대로109번길 29' ||
+      station.summaryOnly || !Array.isArray(station.chargers)) return result;
+
+  const ids = new Map();
+  for (const c of station.chargers) ids.set(String(c.id), (ids.get(String(c.id)) || 0) + 1);
+  const rates = catalog?.schemaVersion === 1 && catalog.currency === 'KRW' && catalog.unit === 'kWh' && Array.isArray(catalog.chargerRates)
+    ? catalog.chargerRates.filter(r => r?.stationId === station.id && r.operatorId === station.operatorId) : [];
+  for (const c of station.chargers) {
+    const spec = beomgye.get(c.id);
+    if (!spec || ids.get(c.id) !== 1 || c.method !== '단독' || c.type !== spec.type || c.outputKw !== spec.kw) continue;
+    const item = {band:spec.band, locationMismatch:c.location !== spec.location, applied:null};
+    result.set(c.id,item);
+    if (item.locationMismatch || station.restricted !== false || station.restrictionReason || station.note) continue;
+    const matches = rates.filter(r => r.chargerId === c.id);
+    if (matches.length !== 1) continue;
+    const rate = matches[0];
+    // Only the operator's approved unit publication, never an operator average or a roaming quote.
+    if (rate.basis !== 'operator_unit' || rate.reuseApproved !== true || rate.plan !== 'direct' ||
+        rate.type !== c.type || rate.outputKw !== c.outputKw || rate.method !== c.method ||
+        rate.exception !== false || !unitSource(rate.source)) continue;
+    if (!validTime(rate.validFrom) || !validTime(rate.validUntil) || !validTime(rate.checkedAt) ||
+        !(Date.parse(rate.checkedAt) <= now && Date.parse(rate.validFrom) <= now && now < Date.parse(rate.validUntil))) continue;
+    const validPrice = n => Number.isFinite(n) && n > 0;
+    const member = validPrice(rate.member) ? rate.member : null;
+    const nonmember = validPrice(rate.nonmember) ? rate.nonmember : null;
+    if (member !== null || nonmember !== null) item.applied = {member, nonmember, source:rate.source, checkedAt:rate.checkedAt};
+  }
+  return result;
+}

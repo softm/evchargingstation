@@ -1,11 +1,11 @@
 // Injected only in the local PR browser. No network, map key or actual charging session.
 const fixtureStation = {
-  id:'ZZ000001', name:'시험 충전소', operatorId:'ZZ', operatorName:'GS차지비',
-  address:'경기도 안양시', regionCode:'41', lat:37.39, lng:126.96, restricted:true,
+  id:'PI313875', name:'시험 충전소', operatorId:'PI', operatorName:'GS차지비',
+  address:'경기도 안양시 동안구 시민대로109번길 29', regionCode:'41', lat:37.39, lng:126.96, restricted:true,
   chargers:Array.from({length:9}, (_,i)=>({
-    id:String(i+1).padStart(2,'0'), type:i?'02':'04', outputKw:i?7:50,
-    status:'2', observedAt:i===1?null:'2000-01-01T00:00:00Z', location:'지하 1층'
-  }))
+    id:String(i+1).padStart(2,'0'), type:i===8?'04':'02', outputKw:i===8?50:7, method:'단독',
+    status:'2', observedAt:i===7?null:'2000-01-01T00:00:00Z', location:'지상층 F1 10번기둥'
+  })).reverse()
 };
 window.detailFixture = {
   root:'#detailContent', scroller:()=>$('stationDialog').closest('.hn-content'),
@@ -32,6 +32,12 @@ window.detailFixture = {
   },
   refresh(){renderDetails({...fixtureStation,parkingFree:false});},
   verify(root){
+    const ac=root.querySelector('article[aria-label="01번 충전기"]');
+    const dc=root.querySelector('article[aria-label="09번 충전기"]');
+    if(!ac.querySelector('.charger-standard')?.textContent.includes('295원') ||
+       !dc.querySelector('.charger-standard')?.textContent.includes('325원') ||
+       !dc.innerText.includes('설치 위치 재확인') ||
+       root.querySelectorAll('article .charger-fee-missing').length!==9)throw Error('charger ID/rate mismatch');
     if(root.querySelectorAll('.rate-tiers > div').length!==5 ||
        root.querySelectorAll('.rate-tiers .has-output').length!==2 ||
        root.querySelector('.charger-prices'))throw Error('reference and operator prices mixed');
