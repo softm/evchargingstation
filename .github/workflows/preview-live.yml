@@ -1,7 +1,7 @@
 name: EV local preview verification
 on:
-  push:
-    branches: [feature/production-0431]
+  workflow_dispatch:
+  pull_request:
     paths: ['preview/**', '.github/workflows/preview-live.yml']
 permissions:
   contents: read
@@ -16,17 +16,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/checkout@v4
-        with:
-          repository: softm/hannun-map-web
-          ref: 39ed7d2287d40dc8963ccc7b9c53f5ea102149a9
-          path: .cache/common
-          persist-credentials: false
       - run: |
+          node preview/build.mjs
+          node preview/build.mjs --live
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
-          node preview/build.mjs .cache/common --live
           node preview/cert.mjs
       - name: Verify station status and map on loopback only
+        if: github.event_name == 'workflow_dispatch'
         env:
           PUBLIC_NAVER_MAP_CLIENT_ID: ${{ vars.PUBLIC_NAVER_MAP_CLIENT_ID }}
         run: |
@@ -38,7 +36,7 @@ jobs:
           curl -fsS --retry 5 --retry-connrefused --cacert .cache/localhost.crt https://localhost:4187/api/health >/dev/null
           node preview/verify-live.mjs
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: ev-map-preview
           include-hidden-files: true
