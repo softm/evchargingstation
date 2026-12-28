@@ -109,6 +109,17 @@ try{
       await state(page,'focus');
 
       await page.screenshot({path:resolve(out,`map-focus-${name}.png`),fullPage:true});
+      // A cold list link used to detach the station container before the
+      // first render, leaving both the map and list empty on mobile.
+      await page.goto(`${base}?mode=list&listView=compact&region=11&lat=37.5665&lng=126.978&z=15`,{waitUntil:'domcontentloaded'});
+      await page.locator('.service-ui[data-mode="list"][data-view="compact"] .station-card').first().waitFor({state:'attached',timeout:90000});
+      assert.equal(await page.locator('#regionSelect').inputValue(),'11');
+      const chips=page.locator('.hn-active-filters button[aria-label]');
+      assert.ok(await chips.count()>0);
+      await page.locator('.hn-discovery-reset').evaluate(button=>button.click());
+      await page.waitForFunction(()=>document.getElementById('regionSelect').value==='auto');
+      assert.equal(await page.locator('#districtSelect').inputValue(),'');
+      assert.equal(await chips.count(),0);
       assert.deepEqual(errors,[]);
       results.push({viewport,provider,pass:true});
     }catch(error){
