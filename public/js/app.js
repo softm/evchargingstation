@@ -1,3 +1,5 @@
+// Address tools @ softm/hannun-map-web b4b280b127b5259b9cc29ee6f512c4936cfd45f7
+import {createPlaceSearch,mountSearchTools} from './address-b4b280b127/discovery-tools.mjs';
 // softm/hannun-map-web @ b426bf4149407e1a20309e4734a1025cb178661b
 import {mountDiscoveryRail,districtFilter,readSearchArea,writeSearchArea} from './discovery-rail-b426bf4149.mjs';
 import {mountResultTools} from './result-tools-8c7e70aade.mjs';
@@ -1230,6 +1232,25 @@ discoveryRail=mountDiscoveryRail(workspace.ui,{
   region:$('regionSelect'),district:$('districtSelect'),input:$('searchInput'),sort:$('sortSelect'),
   total:$('resultCount'),reset:resetFilters,submit:()=>$('searchForm').requestSubmit(),
   share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})
+});
+mountSearchTools(document,{
+  searchForm:workspace.ui.root.querySelector('.hn-search'),
+  search:createPlaceSearch({getMaps:()=>window.naver?.maps,
+    local:()=>allStations().map(row=>({label:row.address,point:row}))}),
+  onVoice:text=>{$('searchInput').value=text;$('searchForm').requestSubmit()},
+  onPlace:({point})=>{
+    if(!map||!state.manifest){toast('지도 준비 후 다시 시도하세요.');return false}
+    clearTimeout(inputTimer);inputTimer=null;
+    cancelMapSearch();cancelFilterFit();cancelSelectedListReveal();
+    state.navigationRevision++;initialRegionPending=false;
+    state.sharedId=null;automaticNational=false;state.region='auto';districts.set('');
+    state.filters={...state.filters,query:''};$('searchInput').value='';
+    state.center={lat:point.lat,lng:point.lng};state.listLimit=60;userArea=true;
+    workspace.ui.setWorkspace('search');setMobileView('map');
+    map.setCenter(state.center,14);
+    appliedBounds=state.bounds=initialVisibleBounds(state.center,map.getBounds(),14);
+    void loadRegions();
+  }
 });
 publicLists=connectLists({root:workspace.ui.root,site:'evchargingstation',title:'충전한눈',compared:care.compared,details:selectStation,regionAll:true,demo});
 comparison.mountOverlay(workspace.ui.root);
