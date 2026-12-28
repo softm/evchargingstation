@@ -1,3 +1,4 @@
+import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from '../vendor/hannun-map/region-fallback.mjs';
 import {showLocationHelp} from '../vendor/hannun-map/location-help.mjs';
@@ -427,6 +428,7 @@ function render() {
   const now = Date.now();
   const saved=workspace?.ui.root.dataset.workspace==='saved';
   updateNearby(saved,now);
+  resultTools?.sync(Array.from(comparison.ids||[]).length);
   const shownIds=cardView.update(comparison.ids,saved&&savedKind==='compared');
   if(saved){
     const ids=savedKind==='compared'?new Set(shownIds):state.favorites;
@@ -1158,3 +1160,8 @@ window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clea
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });
 
 mountDiscoveryControls(document,{search:'#searchForm [type=submit]',filter:'#filtersToggle',heading:'#filterTitle',submit:'#filterDialog .filter-dialog-footer',count:'#resultCount',share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})});
+
+var resultTools=mountResultTools(document.querySelector('.results-heading'),{
+  compare:()=>document.querySelector('.station-views [data-open]')?.click()
+});
+resultTools.sync(Array.from(comparison.ids||[]).length);
