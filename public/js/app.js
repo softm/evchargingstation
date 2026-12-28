@@ -1,3 +1,4 @@
+import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from '../vendor/hannun-map/region-fallback.mjs';
 import {showLocationHelp} from '../vendor/hannun-map/location-help.mjs';
 import {createLocation} from '../vendor/hannun-map/location.mjs';
@@ -62,7 +63,8 @@ const resultFit = createResultFit($('map'), ({center,zoom}) => {
   map?.setCenter(center,zoom,{preserveResults:true});
 }, {minZoom:6});
 let fitRevision;
-function requestFilterFit() {
+function requestFilterFit(intent = 'filter') {
+  if (!shouldFitResults(intent)) { cancelFilterFit(); return; }
   userArea = false;
   cancelMapSearch();
   resultFit.cancel();
@@ -648,7 +650,7 @@ async function changeFilters(patch) {
       state.region = 'auto'; automaticNational = false; appliedBounds = state.bounds; reload = true;
     }
   }
-  if (Object.keys(patch).some(k=>k!=='sort')) requestFilterFit();
+  requestFilterFit(patch.query?.trim() && patch.query !== state.filters.query ? 'keyword' : 'filter');
   state.filters = { ...state.filters, ...patch };
   if (Object.hasOwn(patch,'query') && String(patch.query).trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
   state.listLimit = 60;
@@ -974,7 +976,7 @@ function bindEvents() {
     cancelMapSearch();
     appliedBounds = null;
     if (state.region === 'auto') appliedBounds = state.bounds = map?.getBounds() || state.bounds;
-    requestFilterFit();
+    requestFilterFit('region');
     await loadRegions();
   });
   $('listContent').addEventListener('click', event => {
@@ -1154,3 +1156,5 @@ startPolling();
 welcomeAd.start();
 window.addEventListener('pagehide', event => { clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer); cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listSizeObserver?.disconnect();listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });
+
+mountDiscoveryControls(document,{search:'#searchForm [type=submit]',filter:'#filtersToggle',heading:'#filterTitle',submit:'#filterDialog .filter-dialog-footer',count:'#resultCount',share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})});
