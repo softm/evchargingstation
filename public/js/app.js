@@ -1,5 +1,5 @@
-// softm/hannun-map-web @ 5092252ea403ed20915ad32cbd354e4507ef629f
-import {mountDiscoveryRail,districtFilter,readSearchArea,writeSearchArea} from './discovery-rail-5092252ea4.mjs';
+// softm/hannun-map-web @ b426bf4149407e1a20309e4734a1025cb178661b
+import {mountDiscoveryRail,districtFilter,readSearchArea,writeSearchArea} from './discovery-rail-b426bf4149.mjs';
 import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from '../vendor/hannun-map/region-fallback.mjs';
