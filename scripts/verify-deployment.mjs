@@ -48,10 +48,19 @@ async function verify() {
   if (!html.includes('./css/layout.css') || !html.includes('id="filterDialog"') || !layoutCss.includes('.filter-dialog')) {
     throw new Error('Published sidebar layout or filter panel assets are missing.');
   }
+  const cardPath = html.match(/href="\.\/(js\/detail-cards-[a-f0-9]{10}\.css)(?:\?[^"]*)?"/)?.[1];
+  if (!cardPath) throw new Error('Missing shared detail card stylesheet link.');
+  const cards = await get(cardPath);
   if (!html.includes('./css/details.css') || !detailScript.includes('stationStatusCounts')
       || !detailScript.includes('chargerRowsHTML') || !detailCss.includes('.detail-status-grid')
-      || !app.includes('chargingHelpHTML') || !statusPage.includes('id="tariffSummary"')) {
-    throw new Error('Published charging detail guidance or tariff coverage assets are missing.');
+      || !cards.includes('[data-hn-card]') || !cards.includes('[data-hn-badge]')
+      || !app.includes('data-hn-card') || !app.includes('data-hn-badges')
+      || !detailScript.includes('data-action="refresh-status"') || !detailScript.includes('detail-confirmed')
+      || !app.includes('tariffGuideHTML') || !statusPage.includes('id="tariffSummary"')) {
+    throw new Error('Published charging detail cards, status controls or tariff coverage assets are missing.');
+  }
+  if (detailScript.includes('data-detail-section="status-method"') || detailScript.includes('상태 집계 기준과 갱신 주기')) {
+    throw new Error('Obsolete charging status explanation is still published.');
   }
   const adContext={window:{}};vm.runInNewContext(adConfig,adContext);
   const publishedAds=buildAdConfig(adContext.window.EV_AD_CONFIG,{});
