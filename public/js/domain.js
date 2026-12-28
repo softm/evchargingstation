@@ -99,8 +99,16 @@ export function summarizeStation(station, region, filters = DEFAULT_FILTERS, now
   const busy = states.filter(item => item.fresh && item.code === '3').length;
   const confirmed = states.filter(item => item.fresh).length;
   const unknown = states.filter(item => !item.fresh || !['2', '3', '4', '5', '6'].includes(item.code)).length;
+  // Keep access policy independent of charger availability on the map.
+  const tone = available ? 'available' : busy ? 'charging' : confirmed && !unknown ? 'unavailable' : 'unknown';
+  const singleCode = states.length && !stale && states.every(item => item.code === states[0].code) ? states[0].code : '';
+  const markerStatus = ({ 1: 'offline', 4: 'stopped', 5: 'maintenance', 6: 'reserved' })[singleCode]
+    ?? (busy && unknown && !available ? 'unknown' : tone);
+  const waitingPower = matches.reduce((max, charger, index) =>
+    states[index].available && Number.isFinite(charger.outputKw) ? Math.max(max, charger.outputKw) : max, 0);
   return { available, stale, unknown, busy, confirmed, matching: matches.length, total: chargers.length,
-    tone: station.restricted === true ? 'restricted' : available > 0 ? 'available' : states.some(item => item.fresh && item.code === '3') ? 'charging' : confirmed && !unknown ? 'unavailable' : 'unknown',
+    markerStatus, waitingPower, waitingBand: powerBand(waitingPower),
+    tone: station.restricted === true ? 'restricted' : tone,
     label: available > 0 ? `${available}기 충전 대기` : !matches.length ? '조건 일치 없음' : unknown ? '현재 상태 확인 필요' : '충전 대기 없음',
     hasBusOnly: chargers.some(charger => typeInfo(charger.type).busOnly),
     maxPower: matches.reduce((max, charger) => Number.isFinite(charger.outputKw) ? Math.max(max, charger.outputKw) : max, 0) || null,
