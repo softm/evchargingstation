@@ -20,14 +20,18 @@ try {
     if(zoom>13)await page.getByRole('button',{name:'지도 확대',exact:true}).click();
     const scale=zoom<14?'dot':zoom<16?'pin':zoom<18?'name':'detail';
     await page.waitForFunction(s=>document.querySelector('#map')?.dataset.markerScale===s,scale);
-    await page.waitForFunction(()=>[...document.querySelectorAll('.ev-map-pin:not(.is-ranked):not(.is-selected)')].some(p=>{const b=p.getBoundingClientRect(),m=document.querySelector('#map').getBoundingClientRect();return b.left>m.left+30&&b.right<m.right-30&&b.top>m.top+30&&b.bottom<m.bottom-30;}));
-    const state=await page.evaluate(()=>{
+    // At street level all in-frame stations can be in the top five.
+    // Both styles use the same anchor, count and label contract from zoom 16.
+    const selector=zoom>=16?'.ev-map-pin:not(.is-selected)':'.ev-map-pin:not(.is-ranked):not(.is-selected)';
+    await page.waitForFunction(selector=>[...document.querySelectorAll(selector)].some(p=>{const b=p.getBoundingClientRect(),m=document.querySelector('#map').getBoundingClientRect();return b.left>m.left+30&&b.right<m.right-30&&b.top>m.top+30&&b.bottom<m.bottom-30;}),selector);
+    const state=await page.evaluate(selector=>{
      const bounds=document.querySelector('#map').getBoundingClientRect();
-     const pins=[...document.querySelectorAll('.ev-map-pin:not(.is-ranked):not(.is-selected)')];
+     const pins=[...document.querySelectorAll(selector)].sort((a,b)=>Number(a.classList.contains('is-ranked'))-Number(b.classList.contains('is-ranked')));
      const pin=pins.find(p=>{const b=p.getBoundingClientRect();return b.left>bounds.left+30&&b.right<bounds.right-30&&b.top>bounds.top+30&&b.bottom<bounds.bottom-30;});
      const box=pin.getBoundingClientRect(),anchor=pin.closest('.ev-map-marker').getBoundingClientRect();
-     return {dense:document.querySelector('#map').classList.contains('ev-map-dense'),count:document.querySelectorAll('.ev-map-pin').length,width:box.width,height:box.height,anchorX:Math.abs((box.left+box.width/2)-(anchor.left+anchor.width/2)),anchorY:Math.abs((document.querySelector('#map').dataset.markerScale==='dot'?box.top+box.height/2:box.bottom+6)-anchor.bottom),countVisible:getComputedStyle(pin.querySelector('.ev-map-pin-count')).display!=='none',symbolVisible:getComputedStyle(pin.querySelector(':scope > svg')).display!=='none',overflow:document.documentElement.scrollWidth>innerWidth};
-    });
+     return {ranked:pin.classList.contains('is-ranked'),badge:pin.querySelector('.ev-map-pin-rank')?.textContent,dense:document.querySelector('#map').classList.contains('ev-map-dense'),count:document.querySelectorAll('.ev-map-pin').length,width:box.width,height:box.height,anchorX:Math.abs((box.left+box.width/2)-(anchor.left+anchor.width/2)),anchorY:Math.abs((document.querySelector('#map').dataset.markerScale==='dot'?box.top+box.height/2:box.bottom+6)-anchor.bottom),countVisible:getComputedStyle(pin.querySelector('.ev-map-pin-count')).display!=='none',symbolVisible:getComputedStyle(pin.querySelector(':scope > svg')).display!=='none',overflow:document.documentElement.scrollWidth>innerWidth};
+    },selector);
+    if(state.ranked){assert.ok(zoom>=16);assert.match(state.badge,/^[1-5]위$/);}
     assert.ok(state.count<=800);assert.ok(state.anchorX<1&&state.anchorY<1,'scale preserves the geographic anchor');assert.equal(state.overflow,false);
     assert.equal(state.countVisible,zoom>=16 || (zoom>=14 && !state.dense));assert.equal(state.symbolVisible,true);
     if(zoom===13)assert.equal(state.width,24);
@@ -87,4 +91,3 @@ try {
  }
  await writeFile(resolve(out,'result.json'),JSON.stringify({pass:true,results},null,2));console.log(JSON.stringify({pass:true,results}));
 }finally{await browser.close();}
-

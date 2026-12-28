@@ -94,7 +94,17 @@ try{
       await state(page,'focus');
       await page.locator('.hn-toggle').click();
       await page.locator('.hn-menu button').filter({hasText:'검색 조건'}).click();
-      await page.locator('.service-filters #regionSelect').waitFor();
+      const panel=page.locator('.service-filters[open]');
+      const region=panel.getByRole('combobox',{name:'시도·검색 범위',exact:true});
+      const district=panel.getByRole('combobox',{name:'시군구',exact:true});
+      await region.waitFor();
+      await district.waitFor();
+      assert.equal(await region.inputValue(),await panel.locator('#regionSelect').inputValue());
+      const field=panel.getByRole('searchbox',{name:'검색어',exact:true});
+      await field.waitFor();
+      const [r,q,submit]=await Promise.all([region.boundingBox(),field.boundingBox(),panel.locator(':scope > button:last-child').boundingBox()]);
+      assert.ok(r && q && submit && r.y+r.height<=q.y && q.y+q.height<=submit.y);
+      assert.ok(submit.y+submit.height<=viewport.height+1,'submit must stay on screen');
       await page.locator('.service-filters>button').click();
       await state(page,'focus');
 
