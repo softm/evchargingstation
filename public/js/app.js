@@ -29,7 +29,7 @@ import { LiveStatusClient } from './live-status.js';
 import { DEFAULT_FILTERS, SPEEDS, chargerState, chargerSpeed, operatorKey, isOpen24, summarizeStation, filterStations, typeInfo, distanceKm, hasCoordinates, insideMapBounds, safePhone, sourceUrl } from './domain.js';
 import { compareStations, nearbyAlternatives, estimateChargingCost } from './discovery.js';
 import { facilityName, facilityDetailName } from './fees.js';
-import { stationFloors, statusSummaryHTML, chargerRowsHTML, chargingHelpHTML, tariffGuideHTML } from './station-details.js';
+import { stationFloors, statusSummaryHTML, chargerRowsHTML, tariffGuideHTML } from './station-details.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -742,7 +742,7 @@ async function changeFilters(patch) {
 
 function nearbyHTML(station) {
   const alternatives = nearbyAlternatives(station,allStations(),state.regions,state.filters,Date.now(),threshold());
-  return `<section class="detail-section" id="ev-nearby" tabindex="-1"><h3>인근 대안 충전소</h3><p class="detail-freshness">현재 불러온 지역에서 직선거리 5 km 이내 · 선택한 커넥터·속도·이용 조건 기준</p>${alternatives.length ? alternatives.map(candidate => {
+  return `<section data-hn-card="inset" class="detail-section" id="ev-nearby" tabindex="-1"><h3>인근 대안 충전소</h3><p class="detail-freshness">현재 불러온 지역에서 직선거리 5 km 이내 · 선택한 커넥터·속도·이용 조건 기준</p>${alternatives.length ? alternatives.map(candidate => {
     const summary = summarizeStation(candidate,stationRegion(candidate),state.filters,Date.now(),threshold());
     const distance = distanceKm(station,candidate);
     return `<button type="button" class="nearby-station" data-action="nearby" data-id="${esc(candidate.id)}"><strong>${esc(candidate.name)}</strong><span>${distance < 1 ? `${Math.round(distance*1000)} m` : `${distance.toFixed(1)} km`} · ${summary.matching}기 조건 일치 · ${esc(summary.label)}</span><small>${candidate.restricted === true ? '이용 제한 있음' : candidate.restricted === false ? '이용 제한 없음으로 등록' : '출입 조건 확인 필요'} · ${candidate.parkingFree === true ? '주차 무료 등록' : '주차 요금 확인'}</small></button>`;
@@ -751,7 +751,7 @@ function nearbyHTML(station) {
 
 function costHTML(station) {
   const draft = costDrafts.get(station.id) || {energy:'20',price:''};
-  return `<section class="detail-section"><h3>예상 충전 비용 계산</h3><p class="detail-freshness">운영사에서 확인한 단가를 직접 입력하세요. 회원·비회원·로밍·출력 구간에 따라 단가가 달라집니다.</p><div class="cost-fields"><label>충전량 (kWh)<input id="costEnergy" type="number" inputmode="decimal" min="0.1" max="1000" step="0.1" value="${esc(draft.energy)}"></label><label>확인한 단가 (원/kWh)<input id="costPrice" type="number" inputmode="decimal" min="0.1" max="5000" step="0.1" placeholder="직접 입력" value="${esc(draft.price)}"></label></div><output id="costResult" class="cost-result" for="costEnergy costPrice" aria-live="polite"></output><p class="detail-freshness">입력한 단가 × 충전량의 참고값입니다. 주차비·로밍 할증·할인은 포함하지 않습니다.</p></section>`;
+  return `<section data-hn-card="inset" class="detail-section"><h3>예상 충전 비용 계산</h3><p class="detail-freshness">운영사에서 확인한 단가를 직접 입력하세요. 회원·비회원·로밍·출력 구간에 따라 단가가 달라집니다.</p><div class="cost-fields"><label>충전량 (kWh)<input id="costEnergy" type="number" inputmode="decimal" min="0.1" max="1000" step="0.1" value="${esc(draft.energy)}"></label><label>확인한 단가 (원/kWh)<input id="costPrice" type="number" inputmode="decimal" min="0.1" max="5000" step="0.1" placeholder="직접 입력" value="${esc(draft.price)}"></label></div><output id="costResult" class="cost-result" for="costEnergy costPrice" aria-live="polite"></output><p class="detail-freshness">입력한 단가 × 충전량의 참고값입니다. 주차비·로밍 할증·할인은 포함하지 않습니다.</p></section>`;
 }
 
 function updateCost() {
@@ -804,7 +804,7 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
     } catch (error) {
       if (revision !== state.detailEpoch || epoch !== state.loadEpoch) return;
       if (sameOpen) { toast('상세 갱신에 실패해 이전 확인 정보를 유지합니다.'); return; }
-      $('detailContent').innerHTML = `<div class="detail-toolbar"><h2 id="detailTitle">상세 정보 확인 필요</h2><button class="icon-button close-detail" type="button" data-action="close" aria-label="충전소 상세 닫기">${icon('close')}</button></div><section class="detail-section"><p>${esc(error.message)}</p><button type="button" class="button" data-action="retry-detail">다시 불러오기</button></section>`;
+      $('detailContent').innerHTML = `<div class="detail-toolbar"><h2 id="detailTitle">상세 정보 확인 필요</h2><button class="icon-button close-detail" type="button" data-action="close" aria-label="충전소 상세 닫기">${icon('close')}</button></div><section data-hn-card="inset" class="detail-section"><p>${esc(error.message)}</p><button type="button" class="button" data-action="retry-detail">다시 불러오기</button></section>`;
       return;
     }
   }
@@ -901,7 +901,7 @@ function renderDetails(station) {
     liveStatus:liveStatus.enabled ? liveStatus.state(station.id) : null};
   content.innerHTML = `
     <div class="detail-toolbar"><h2 id="detailTitle">${esc(station.name)}</h2><button class="icon-button close-detail" type="button" data-action="close" aria-label="충전소 상세 닫기">${icon('close')}</button></div>
-    <div class="detail-top"><p class="detail-eyebrow">${demo ? '화면 체험 · 가상 충전소' : esc(station.operatorName || '운영사 미확인')}</p>
+    <div class="detail-top"><p class="detail-eyebrow" data-hn-badge="info">${demo ? '화면 체험 · 가상 충전소' : esc(station.operatorName || '운영사 미확인')}</p>
       <p class="detail-address"><span>${esc(station.address || '주소 미확인')}${station.detailAddress ? `<br>${esc(station.detailAddress)}` : ''}</span>${station.address ? `<button class="icon-button" type="button" data-action="copy-address" aria-label="주소 복사">${icon('copy')}</button>` : ''}</p>
       <div class="detail-actions">${nav ? `<a class="button primary" href="${esc(naver)}" target="_blank" rel="noopener noreferrer">${icon('nav')}네이버 지도</a><a class="button" href="${esc(kakao)}" target="_blank" rel="noopener noreferrer">카카오 길찾기</a>` : `<button class="button" type="button" data-action="${demo ? 'demo-navigation' : 'missing-location'}">${icon('nav')}${demo ? '예시 위치' : '위치 미확인'}</button>`}
         <button class="button" type="button" data-action="detail-favorite" aria-pressed="${state.favorites.has(station.id)}"><span aria-hidden="true">${state.favorites.has(station.id) ? '♥' : '♡'}</span>즐겨찾기</button>
@@ -913,15 +913,15 @@ function renderDetails(station) {
       <button type="button" data-jump="ev-fees">요금·계산</button>
       <button type="button" data-jump="ev-nearby">주변 충전소</button>
     </nav>
-    <section class="detail-section ev-overview" aria-label="충전 상태 한눈에">${statusSummaryHTML(station, region, options)}</section>
-    <section class="detail-section"><h3>방문 전 확인</h3><div class="visit-checks">
+    <section data-hn-card="inset" class="detail-section ev-overview" aria-label="충전 상태 한눈에">${statusSummaryHTML(station, region, options)}</section>
+    <section data-hn-card="inset" class="detail-section"><h3>방문 전 확인</h3><div class="visit-checks" data-hn-badges>
       <span>${esc(isOpen24(station) ? '24시간 이용 등록' : station.useTime || '운영시간 미확인')}</span>
       <span${station.parkingFree !== true ? ' class="warning"' : ''}>${esc(station.parkingFree === true ? '주차 무료 등록' : station.parkingFree === false ? '주차 유료 등록' : '주차료 미확인')}</span>
       <span${station.restricted !== false ? ' class="warning"' : ''}>${esc(station.restricted === true ? '이용 대상 제한' : station.restricted === false ? '이용 제한 없음 등록' : '출입 조건 미확인')}</span></div>
       ${station.restrictionReason ? `<p class="visit-restriction">출입 안내: ${esc(station.restrictionReason)}</p>` : ''}</section>
-    <section class="detail-section" id="ev-units" tabindex="-1"><div class="charger-section-heading"><h3>충전기별 정보</h3><span>전체 ${(station.chargers || []).length}기</span></div>
+    <section data-hn-card="inset" class="detail-section" id="ev-units" tabindex="-1"><div class="charger-section-heading"><h3>충전기별 정보</h3><span>전체 ${(station.chargers || []).length}기</span></div>
       ${chargerRowsHTML(station, region, state.fees, options)}</section>
-    <section class="detail-section"><h3>시설·이용 안내</h3><dl class="detail-info">
+    <section data-hn-card="inset" class="detail-section"><h3>시설·이용 안내</h3><dl class="detail-info">
       <dt>운영시간</dt><dd>${esc(station.useTime || '운영시간 미확인')}</dd>
       <dt>설치 위치</dt><dd class="info-multiline">${esc(station.location || '세부 위치 미확인')}</dd>
       <dt>설치 층수</dt><dd>${esc(stationFloors(station))}</dd>
@@ -931,11 +931,11 @@ function renderDetails(station) {
       <dt>운영사</dt><dd>${esc(station.operatorName || '운영사 미확인')}</dd>
       <dt>문의 전화</dt><dd>${phone && !demo ? `<a href="tel:${esc(phone)}">${icon('phone')} ${esc(station.phone)}</a>` : '연락처 미확인'}</dd>
       ${station.note ? `<dt>참고 사항</dt><dd class="info-multiline">${esc(station.note)}</dd>` : ''}</dl>
-      <details class="charging-guide" data-detail-section="facility-record"><summary>기타 시설 등록 정보</summary><p>편의제공: ${esc(convenience)}. 편의 종류·접근성은 이 항목만으로 알 수 없습니다.</p></details>
+      <details class="charging-guide" data-detail-section="facility-record"><summary>기타 시설 등록 정보</summary><p>${esc(convenience)}</p></details>
       ${!demo ? '<p class="detail-explanation"><a class="official-fee" href="https://www.ev.or.kr/nportal/monitor/evMap.do" target="_blank" rel="noopener noreferrer">공식 지도에서 충전소명으로 검색 ↗</a></p>' : ''}</section>
-    <section class="detail-section" id="ev-fees" tabindex="-1"><h3>요금 안내</h3>${demo ? '<p class="detail-explanation">화면 체험용 · 실제 요금이 아닙니다.</p>' : tariffGuideHTML(state.fees, station)}</section>
+    <section data-hn-card="inset" class="detail-section" id="ev-fees" tabindex="-1"><h3>요금 안내</h3>${demo ? '<p class="detail-explanation">화면 체험용 · 실제 요금이 아닙니다.</p>' : tariffGuideHTML(state.fees, station)}</section>
     ${costHTML(station)}
-    <section class="detail-section"><h3>이용 도움말</h3>${chargingHelpHTML(threshold())}</section>${nearbyHTML(station)}
+    ${nearbyHTML(station)}
     <footer class="detail-foot"><p>${demo ? '가상 데이터 · 실제 이용 정보와 무관합니다.' : `출처: <a href="${esc(sourceUrl(state.manifest?.source?.url))}" target="_blank" rel="noopener noreferrer">한국환경공단 전기자동차 충전소 정보</a>`}</p>
       <p>시설 정보 갱신: ${formatTime(region?.inventoryUpdatedAt, true)}<br>표시 시각은 한국 시간입니다.</p>
       <p>충전 상태와 이용 조건은 현장과 다를 수 있습니다. 방문 전 운영사 안내를 확인하세요.</p><span class="detail-id">충전소 ID ${esc(station.id)}</span></footer>`;
