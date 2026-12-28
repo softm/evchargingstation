@@ -120,6 +120,15 @@ with sync_playwright() as playwright:
                 assert bar['y']+bar['height'] <= tray_box['y'], 'open compare tray covers result sort'
                 assert tray_box['y']+tray_box['height'] <= page.locator('.hn-bottomnav').bounding_box()['y']+1
             expect(tray.locator(".hn-compare-item")).to_have_count(i+1)
+            if width==390 and i==1:
+                page.set_viewport_size({"width":740,"height":360})
+                expect(tray).to_be_visible()
+                side=tray.bounding_box()
+                for selector in ['.hn-tools .hn-discovery-select','.hn-tools .hn-discovery-share']:
+                    button=page.locator(selector)
+                    expect(button).to_be_visible()
+                    assert side['x']+side['width'] <= button.bounding_box()['x']+1, 'landscape compare overlaps '+selector
+                page.set_viewport_size({"width":width,"height":844})
             expect(heart).to_have_attribute('aria-pressed','false')
             if i==1:
                 page.screenshot(path=f"review-{width}-tray.png")
@@ -131,6 +140,15 @@ with sync_playwright() as playwright:
                 page.keyboard.press('Escape')
             tray.locator(".hn-compare-close").click()
             expect(dock).to_be_visible()
+            if width==390 and i==1:
+                page.set_viewport_size({"width":740,"height":360})
+                expect(dock).to_be_visible()
+                side=dock.bounding_box()
+                for selector in ['.hn-tools .hn-discovery-select','.hn-tools .hn-discovery-share']:
+                    button=page.locator(selector)
+                    expect(button).to_be_visible()
+                    assert side['x']+side['width'] <= button.bounding_box()['x']+1, 'landscape compare overlaps '+selector
+                page.set_viewport_size({"width":width,"height":844})
         page.locator(".hn-segment [data-mode=map]").click()
         expect(dock).to_be_visible()
         if width == 390:
