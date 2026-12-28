@@ -1,7 +1,7 @@
 // Address tools @ softm/hannun-map-web b4b280b127b5259b9cc29ee6f512c4936cfd45f7
 import {createPlaceSearch,mountSearchTools} from './address-b4b280b127/discovery-tools.mjs';
-// softm/hannun-map-web @ b426bf4149407e1a20309e4734a1025cb178661b
-import {mountDiscoveryRail,districtFilter,readSearchArea,writeSearchArea} from './discovery-rail-b426bf4149.mjs';
+// softm/hannun-map-web @ c69c9e12896a23d4e75d60d2d909e4e30781bf72
+import {mountDiscoveryRail,districtFilter,readSearchArea,writeSearchArea} from './discovery-rail-c69c9e1289.mjs';
 import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from '../vendor/hannun-map/region-fallback.mjs';
@@ -519,7 +519,7 @@ function render() {
   $('resultNotice').hidden = !issue;
   if (!issue) $('resultNotice').open = false;
   $('scopeLabel').title = (state.manifest?.regions || []).filter(entry => state.activeCodes.includes(String(entry.code))).map(entry => entry.name).join(' · ');
-  $('viewFilterResults').textContent = `${state.visible.length.toLocaleString('ko-KR')}곳 결과 보기`;
+  $('viewFilterResults').textContent = `${state.visible.length.toLocaleString('ko-KR')}곳 조회`;
   const waiting = state.visible.reduce((sum, station) => sum + state.summaries.get(station.id).available, 0);
   const uncertain = state.visible.some(station => state.summaries.get(station.id).unknown > 0);
   const waitingLabel = !waiting && uncertain ? '충전 대기 확인 필요' : `확인된 충전 대기 <b>${waiting.toLocaleString('ko-KR')}</b>기`;
@@ -1187,7 +1187,16 @@ const care={
 $('listContent').addEventListener('comparisonchange',()=>render());
 workspace=mountWorkspace({
   care,
-  extraMenu:[{label:'수집 원문',icon:'external',run:()=>document.querySelector('.header-source')?.click()}],
+  extraMenu:[{label:'출력·상태 범례',icon:'info',run:()=>{
+    legends.open=true;
+    if(matchMedia('(max-width:1000px)').matches){
+      const panel=document.createElement('dialog');panel.className='service-filters';
+      panel.setAttribute('aria-label','출력·상태 범례');
+      const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>panel.close();
+      document.body.append(panel);panel.append(legends,close);
+      panel.addEventListener('close',()=>{controlsBox.append(legends);panel.remove()},{once:true});panel.showModal();
+    }else legends.scrollIntoView({block:'nearest'});
+  }},{label:'수집 원문',icon:'external',run:()=>document.querySelector('.header-source')?.click()}],
   findLabel:'충전소찾기',compareSelector:'[data-station-compare]',favoriteSelector:'.card-save,[data-favorite]',
   shortcuts:[['지역','locate','#regionSelect'],['커넥터','filter','#connectorSelect'],['정렬','list','#sortSelect']],
   info:()=> '충전소 '+$('resultCount').textContent+'곳',
@@ -1220,7 +1229,7 @@ workspace=mountWorkspace({
   },
   workspace:()=>{render()},
   viewChanged:mode=>{$('listContent').dataset.density=mode==='compact'?'simple':mode},
-  menu:[{label:'상세 필터',icon:'filter',run:()=>$('filtersToggle').click()},
+  menu:[{label:'세부 조건',icon:'filter',run:()=>$('filtersToggle').click()},
     {label:'다시 불러오기',icon:'refresh',run:()=>refresh()},
     {section:'help',label:'수집 현황',icon:'list',run:()=>location.assign('./data-status.html')},
     {section:'help',label:'개인정보 처리방침',icon:'report',run:()=>location.assign('./privacy.html')}],
@@ -1229,17 +1238,19 @@ workspace=mountWorkspace({
   compare:()=>document.querySelector('.station-views [data-open]').click()
 });
 discoveryRail=mountDiscoveryRail(workspace.ui,{
+  openPlace:text=>placeTools.open(text),
   region:$('regionSelect'),district:$('districtSelect'),input:$('searchInput'),sort:$('sortSelect'),
   total:$('resultCount'),reset:resetFilters,submit:()=>$('searchForm').requestSubmit(),
   share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})
 });
-mountSearchTools(document,{
+const placeTools=mountSearchTools(document,{
   searchForm:workspace.ui.root.querySelector('.hn-search'),
   search:createPlaceSearch({getMaps:()=>window.naver?.maps,
     local:()=>allStations().map(row=>({label:row.address,point:row}))}),
-  onVoice:text=>{$('searchInput').value=text;$('searchForm').requestSubmit()},
+  onVoice:text=>{document.querySelector('dialog.hn-discovery-dialog[open]')?.close();$('searchInput').value=text;$('searchForm').requestSubmit()},
   onPlace:({point})=>{
     if(!map||!state.manifest){toast('지도 준비 후 다시 시도하세요.');return false}
+    document.querySelector('dialog.hn-discovery-dialog[open]')?.close();
     clearTimeout(inputTimer);inputTimer=null;
     cancelMapSearch();cancelFilterFit();cancelSelectedListReveal();
     state.navigationRevision++;initialRegionPending=false;
