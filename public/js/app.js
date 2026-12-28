@@ -2,7 +2,6 @@
 import {createPlaceSearch,mountSearchTools} from './address-b4b280b127/discovery-tools.mjs';
 // softm/hannun-map-web @ c69c9e12896a23d4e75d60d2d909e4e30781bf72
 import {mountDiscoveryRail,districtFilter,readSearchArea,writeSearchArea} from './discovery-rail-c69c9e1289.mjs';
-import {mountResultTools} from './result-tools-8c7e70aade.mjs';
 import {shouldFitResults,mountDiscoveryControls} from './discovery-84b3e380a9.mjs';
 import {createRegionFallback} from '../vendor/hannun-map/region-fallback.mjs';
 import {showLocationHelp} from '../vendor/hannun-map/location-help.mjs';
@@ -473,7 +472,6 @@ function render() {
   const now = Date.now();
   const saved=workspace?.ui.root.dataset.workspace==='saved';
   updateNearby(saved,now);
-  resultTools?.sync(Array.from(comparison.ids||[]).length);
   const shownIds=cardView.update(comparison.ids,saved&&savedKind==='compared');
   if(saved){
     const ids=savedKind==='compared'?new Set(shownIds):state.favorites;
@@ -1296,9 +1294,4 @@ welcomeAd.start();
 window.addEventListener('pagehide', event => { stopGroups(); clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer);inputTimer=null; cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listSizeObserver?.disconnect();listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });
 
-mountDiscoveryControls(document,{search:'#searchForm [type=submit]',filter:'#filtersToggle',heading:'#filterTitle',submit:'#filterDialog .filter-dialog-footer',count:'#resultCount',share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})});
-
-var resultTools=mountResultTools(document.querySelector('.results-heading'),{
-  compare:()=>document.querySelector('.station-views [data-open]')?.click()
-});
-resultTools.sync(Array.from(comparison.ids||[]).length);
+mountDiscoveryControls(document,{search:'#searchForm [type=submit]',filter:'#filtersToggle',heading:'#filterTitle',submit:'#filterDialog .filter-dialog-footer'});
