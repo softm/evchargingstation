@@ -26,11 +26,18 @@ with sync_playwright() as playwright:
         expect(page.locator('.service-ui .hn-row').first).to_be_attached()
         expect(page.locator('.hn-hud [data-action=fit]')).to_be_visible()
         expect(page.locator('.hn-mobile-filter')).to_have_count(3)
+        expect(page.locator('.service-controls .hn-result-tools')).to_have_count(0)
+        if width > 1000:
+            expect(page.locator('.hn-discovery-reset:visible,#reset:visible,.hn-reset-filters:visible')).to_have_count(1)
+            expect(page.locator('.hn-tools .hn-discovery-share')).to_be_visible()
+            expect(page.locator('.hn-share [data-action=share]')).to_be_hidden()
         if width > 1000:
             heading = page.locator('.results-heading')
             expect(heading).to_be_visible()
+            expect(heading.locator('h2')).to_be_hidden()
+            expect(heading.locator('#refreshButton')).to_be_visible()
             assert heading.evaluate('''node => {
-                const title = node.querySelector('h2').getBoundingClientRect()
+                const title = node.querySelector('#scopeLabel').getBoundingClientRect()
                 const tools = node.querySelector('.result-tools').getBoundingClientRect()
                 return title.right <= tools.left && title.bottom > tools.top && title.top < tools.bottom
             }''')
@@ -64,7 +71,8 @@ with sync_playwright() as playwright:
             expect(page.locator('.service-filters')).to_be_visible()
             page.screenshot(path=f'review-{width}-filters.png')
             page.locator('.service-filters>button:last-child').filter(has_text='조회').click()
-            page.locator('.hn-bottomnav button').nth(2).click()
+            expect(page.locator('.hn-bottomnav button[aria-label="필터"]')).to_be_hidden()
+            page.locator('.hn-care-shortcuts button').first.click()
             expect(page.locator('.service-filters')).to_be_visible()
             page.keyboard.press('Escape')
             expect(page.locator('.hn-care-shortcuts')).to_be_visible()
