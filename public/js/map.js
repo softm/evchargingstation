@@ -81,6 +81,13 @@ export function createViewportGate() {
 /** SOFTM-EV-VIEWPORT END */
 
 export const markerScale = zoom => zoom < 14 ? 'dot' : zoom < 16 ? 'pin' : zoom < 18 ? 'name' : 'detail';
+// Allow space for a full status pill plus the lock, tail and touch gap.
+export const densePins = (count, width, height) => count > 0 && count * 88 * 52 > width * height;
+export function pinPriority(model) {
+  if (model.selected) return 5000;
+  if (model.rank) return 4500 - model.rank;
+  return (model.tone === 'available' ? 2000 : 0) + Math.max(0, 1000 - model.number);
+}
 export const markerDetailLevel = zoom => zoom >= 18 ? 2 : zoom >= 16 ? 1 : 0;
 import {labelBudget} from '../vendor/hannun-map/markers.mjs';
 export {labelBudget};
@@ -338,6 +345,9 @@ function installStyles() {
     .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked)::after,
     .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-map-pin-count{display:none}
     .ev-map-host[data-marker-scale="dot"] .ev-map-pin:not(.is-ranked):not(.is-selected) .ev-pin-lock{width:14px;height:14px;top:-12px;right:-11px}
+    .ev-map-host.ev-map-dense[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked){width:26px;min-width:26px;height:26px;padding:0}
+    .ev-map-host.ev-map-dense[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-map-pin-count{display:none}
+    .ev-map-host.ev-map-dense[data-marker-scale="pin"] .ev-map-pin:not(.is-selected):not(.is-ranked) .ev-pin-lock{width:14px;height:14px;top:-11px;right:-10px}
     .ev-map-host[data-marker-scale="dot"] .ev-map-pin-label{max-width:116px;font-size:11px;padding:3px 5px}
     .ev-map-host[data-marker-scale="pin"] .ev-map-pin-label{max-width:140px}
     .ev-map-host.ev-map-dense .ev-map-pin:not(.is-selected):not(.is-ranked){box-shadow:none}
@@ -370,8 +380,8 @@ function leafletEngine(L, canvas, { userChange, settled, select, background, til
     getCenter() { const point = map.getCenter(); return { lat: point.lat, lng: point.lng }; },
     getZoom() { return map.getZoom(); },
     setView(point, zoom) { map.stop(); map.setView([point.lat, point.lng], zoom, { animate: false }); },
-    add(model) { const marker = L.marker([model.station.lat, model.station.lng], { icon: icon(model), keyboard: false, bubblingMouseEvents: false, zIndexOffset: model.selected ? 5000 : model.rank ? 4500 - model.rank : 0 }).addTo(map); marker.on('click', event => { event.originalEvent?.stopPropagation?.(); select(model.id); }); return marker; },
-    update(marker, model) { marker.setLatLng([model.station.lat, model.station.lng]); marker.setIcon(icon(model)); marker.setZIndexOffset(model.selected ? 5000 : model.rank ? 4500 - model.rank : 0); },
+    add(model) { const marker = L.marker([model.station.lat, model.station.lng], { icon: icon(model), keyboard: false, bubblingMouseEvents: false, zIndexOffset: pinPriority(model) }).addTo(map); marker.on('click', event => { event.originalEvent?.stopPropagation?.(); select(model.id); }); return marker; },
+    update(marker, model) { marker.setLatLng([model.station.lat, model.station.lng]); marker.setIcon(icon(model)); marker.setZIndexOffset(pinPriority(model)); },
     remove(marker) { marker.remove(); },
     addLocation(point) { return L.marker([point.lat, point.lng], { icon: L.divIcon({ html: '<div class="ev-map-current"></div>', className: 'ev-leaflet-icon', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: 6000 }).addTo(map); },
     resize() { map.invalidateSize({ animate: false, pan: false, debounceMoveend: true }); },
@@ -409,8 +419,8 @@ function naverEngine(N, canvas, { userChange, settled, select, background }) {
     getCenter() { const point = map.getCenter(); return { lat: point.lat(), lng: point.lng() }; },
     getZoom() { return map.getZoom(); },
     setView(point, zoom) { map.stop(); map.updateBy(new N.LatLng(point.lat, point.lng), zoom); },
-    add(model) { const marker = new N.Marker({ map, position: new N.LatLng(model.station.lat, model.station.lng), title: `${model.number}. ${model.station.name}`, icon: icon(model), zIndex: model.selected ? 5000 : model.rank ? 4500 - model.rank : model.number }); N.Event.addListener(marker, 'click', () => select(model.id)); ownedMarkers.add(marker); return marker; },
-    update(marker, model) { marker.setPosition(new N.LatLng(model.station.lat, model.station.lng)); marker.setIcon(icon(model)); marker.setZIndex(model.selected ? 5000 : model.rank ? 4500 - model.rank : model.number); },
+    add(model) { const marker = new N.Marker({ map, position: new N.LatLng(model.station.lat, model.station.lng), title: `${model.number}. ${model.station.name}`, icon: icon(model), zIndex: pinPriority(model) }); N.Event.addListener(marker, 'click', () => select(model.id)); ownedMarkers.add(marker); return marker; },
+    update(marker, model) { marker.setPosition(new N.LatLng(model.station.lat, model.station.lng)); marker.setIcon(icon(model)); marker.setZIndex(pinPriority(model)); },
     remove(marker) { N.Event.clearInstanceListeners(marker); marker.setMap(null); ownedMarkers.delete(marker); },
     addLocation(point) { const marker = new N.Marker({ map, position: new N.LatLng(point.lat, point.lng), title: '내 위치', clickable: false, zIndex: 6000, icon: { content: '<div class="ev-map-current"></div>', size: new N.Size(18, 18), anchor: new N.Point(9, 9) } }); ownedMarkers.add(marker); return marker; },
     resize() { map.autoResize(); },
@@ -553,7 +563,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     const zoom = engine.getZoom();
     const view = selectMarkerModels(rows, engine.getBounds(), { selectedId: selection, summaries, limit: zoom < 11 ? 160 : zoom < 14 ? 380 : 800 });
     const models = view.models;
-    host.classList.toggle('ev-map-dense', view.visibleCount > 500);
+    host.classList.toggle('ev-map-dense', densePins(view.visibleCount, host.clientWidth, host.clientHeight));
     densityMessage = view.limited ? `지도 ${models.length.toLocaleString()}곳 표시 · 확대하면 더 자세히 볼 수 있습니다` : '';
     if (tileErrors < 3) note.textContent = providerNote();
     const wanted = new Set(models.map(model => model.id));

@@ -26,12 +26,13 @@ try {
      const pins=[...document.querySelectorAll('.ev-map-pin:not(.is-ranked):not(.is-selected)')];
      const pin=pins.find(p=>{const b=p.getBoundingClientRect();return b.left>bounds.left+30&&b.right<bounds.right-30&&b.top>bounds.top+30&&b.bottom<bounds.bottom-30;});
      const box=pin.getBoundingClientRect(),anchor=pin.closest('.ev-map-marker').getBoundingClientRect();
-     return {count:document.querySelectorAll('.ev-map-pin').length,width:box.width,height:box.height,anchorX:Math.abs((box.left+box.width/2)-(anchor.left+anchor.width/2)),anchorY:Math.abs((document.querySelector('#map').dataset.markerScale==='dot'?box.top+box.height/2:box.bottom+6)-anchor.bottom),countVisible:getComputedStyle(pin.querySelector('.ev-map-pin-count')).display!=='none',symbolVisible:getComputedStyle(pin.querySelector(':scope > svg')).display!=='none',overflow:document.documentElement.scrollWidth>innerWidth};
+     return {dense:document.querySelector('#map').classList.contains('ev-map-dense'),count:document.querySelectorAll('.ev-map-pin').length,width:box.width,height:box.height,anchorX:Math.abs((box.left+box.width/2)-(anchor.left+anchor.width/2)),anchorY:Math.abs((document.querySelector('#map').dataset.markerScale==='dot'?box.top+box.height/2:box.bottom+6)-anchor.bottom),countVisible:getComputedStyle(pin.querySelector('.ev-map-pin-count')).display!=='none',symbolVisible:getComputedStyle(pin.querySelector(':scope > svg')).display!=='none',overflow:document.documentElement.scrollWidth>innerWidth};
     });
     assert.ok(state.count<=800);assert.ok(state.anchorX<1&&state.anchorY<1,'scale preserves the geographic anchor');assert.equal(state.overflow,false);
-    assert.equal(state.countVisible,zoom>=14);assert.equal(state.symbolVisible,true);
+    assert.equal(state.countVisible,zoom>=16 || (zoom>=14 && !state.dense));assert.equal(state.symbolVisible,true);
     if(zoom===13)assert.equal(state.width,24);
-    if(zoom===14)assert.ok(state.width>=48 && state.width<=130,'compact status and counts');
+    if(scale==='pin' && state.dense)assert.equal(state.width,26);
+    else if(scale==='pin')assert.ok(state.width>=48 && state.width<=130,'compact status and counts');
     if(zoom>=16){
      // Dense maps can use shorter labels to avoid overlapping controls or pins.
      const levels=await (await page.waitForFunction(()=>{
