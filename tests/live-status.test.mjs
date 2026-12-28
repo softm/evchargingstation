@@ -57,6 +57,12 @@ test('detail gives honest live loading/failure messages without presenting cache
   const loading = statusSummaryHTML(station,{}, {now,liveStatus:{pending:true}});
   assert.match(loading,/disabled aria-busy="true"/);
   const failed = statusSummaryHTML(station,{}, {now,liveStatus:{error:'조회 실패'}});
-  assert.match(failed,/조회 실패/); assert.match(failed,/최대 2분/);
+  assert.match(failed,/조회 실패/); assert.match(failed,/data-action="refresh-status"/);
+  for (const liveStatus of [null, {pending:true}, {error:'조회 실패'}, {data:{}}, {data:{scheduled:true}}]) {
+    const html = statusSummaryHTML(station,{}, {now,liveStatus});
+    assert.doesNotMatch(html,/status-method|상태 집계 기준|최대 2분|1분마다|주차면 점유/);
+    assert.match(html,/가장 최근 상태 확인/);
+    assert.match(html,/확인 필요/);
+  }
   assert.equal(stationStatusCounts(station,{},now).unknown,3);
 });
