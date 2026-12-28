@@ -28,3 +28,10 @@ test('share priority and public list isolation',()=>{
  assert.deepEqual(readCollectionShareUrl(href,{site}).ids,['a','b'])
  assert.ok(readCollectionShareUrl(href,{site:'another'}).error)
 })
+
+test('the browser workspace URL identifies the locked module across PWA updates',()=>{
+ const lock=JSON.parse(readFileSync(new URL('lock.json',base)))
+ const source=readFileSync(new URL('../public/js/workspace.js',import.meta.url),'utf8')
+ const version=lock.files['service-workspace.mjs'].slice(0,16)
+ assert.ok(source.includes('/service-workspace.mjs?v='+version))
+})
