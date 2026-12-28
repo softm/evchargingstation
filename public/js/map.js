@@ -161,6 +161,7 @@ export function buildMarkerModels(stations, { selectedId, summaries = new Map() 
 }
 
 /** SOFTM-EV-MARKER-CULL START 날짜:20261019 : 전국 자료를 DOM 마커로 한 번에 만들지 않되 선택 위치와 원래 목록 순번을 보존 */
+export const markerBudget = zoom => zoom < 14 ? 380 : 800;
 export function selectMarkerModels(stations, bounds, { selectedId, summaries = new Map(), limit = 600, padding = 0.12 } = {}) {
   const box = normalizeBounds(bounds);
   const cap = Math.max(1, Math.min(800, Math.floor(Number(limit) || 600)));
@@ -561,7 +562,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     if (!engine || destroyed) return;
     host.dataset.markerScale = markerScale(engine.getZoom());
     const zoom = engine.getZoom();
-    const view = selectMarkerModels(rows, engine.getBounds(), { selectedId: selection, summaries, limit: zoom < 11 ? 160 : zoom < 14 ? 380 : 800 });
+    const view = selectMarkerModels(rows, engine.getBounds(), { selectedId: selection, summaries, limit: markerBudget(zoom) });
     const models = view.models;
     host.classList.toggle('ev-map-dense', densePins(view.visibleCount, host.clientWidth, host.clientHeight));
     densityMessage = view.limited ? `지도 ${models.length.toLocaleString()}곳 표시 · 확대하면 더 자세히 볼 수 있습니다` : '';
