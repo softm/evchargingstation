@@ -24,7 +24,7 @@
     "scroll.mjs": "30a44d5cd28633ac77420d848bb325b8dfa7c5db484e085cba2a06c0011d004b",
     "interaction.mjs": "4d3f6ebbd5a206fa03a5f06155ca2154aee12798dc93819fbc859f9ba1e1481e",
     "ui.css": "904bc0b45cc89ec12ede143a72aa5f110eb5c818335b5c38f3a9c11e560a3e2d",
-    "service-workspace.mjs": "98f84968c929eb155e65898e43a4acd758e53e02b2d8899ab1820ec90a630e85",
+    "service-workspace.mjs": "437b9531dcbe38b20106f24f729b6d23b9ec3e4fb2f128c2ad02407a5dbf8592",
     "pretendard-variable.woff2": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
     "pretendard-license.txt": "d31ddd9f2bed32fd7e302a205cf2380ba0de6529152d239ef99cfb6f261bfc04",
     "care-tools.mjs": "3c60f868142999c9aaa10fe35e73e019c4b47294c3db6ae941298fccbbabfeee",
@@ -35,5 +35,6 @@
     "explore.mjs": "7ff104306c2978d7e82677db29ecac7341e6b64e7d7ad335e811b703eafab4d5",
     "location-help.mjs": "9907bcafa354b87df18220ec8c478eee0397c0569dee7a3994e5d7e0bdcbc037",
     "region-fallback.mjs": "c6354792d329eb790ccc9405d07566326f885da93f3023e90915a7504df64edf"
-  }
+  },
+  "workspaceCommit": "ffa827df86efedba77e642eb6b3edbd8d9aea664"
 }
