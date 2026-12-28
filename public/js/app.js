@@ -55,13 +55,13 @@ function queueGroups(saved){
   if(!groupStatus.base)return;
   if(document.hidden||state.loading||!state.manifest){stopGroups();return}
   const scope=JSON.stringify([state.navigationRevision,state.loadEpoch,state.filters,state.listLimit,
-    state.selectedId,state.region,saved,saved?state.visible.map(s=>s.id):null]);
+    state.selectedId,state.region,districts.value,saved,saved?state.visible.map(s=>s.id):null]);
   if(scope===lastScope)return;
   stopGroups();
   lastScope=scope;
   groupTimer=setTimeout(async()=>{
     if(scope!==lastScope||document.hidden)return;
-    const targets=candidates(scopedRows(allStations()),state,map?.getBounds(),saved);
+    const targets=candidates(saved?[]:districts.select(scopedRows(allStations())),state,map?.getBounds(),saved);
     const updated=await groupStatus.refresh(targets);
     if(scope!==lastScope||document.hidden)return;
     if(updated||groupStatus.error){
@@ -306,7 +306,10 @@ function updateControls() {
   $('searchInput').placeholder = state.region === 'all' || state.region === 'auto' ? '충전소명·주소 전국 검색' : '선택 지역 충전소명·주소 검색';
   const count = Number(Boolean(state.filters.minPower)) + Number(state.filters.freeParking) + Number(state.filters.open24) + Number(Boolean(state.filters.speed)) + Number(Boolean(state.filters.operator));
   discoveryRail?.sync();
-  const applied=updateChips(state.filters,districts.value,()=>{districts.set('');cancelFilterFit();render()});
+  const province=['auto','all'].includes(state.region)?'':$('regionSelect').selectedOptions[0]?.textContent;
+  const applied=updateChips(state.filters,districts.value,()=>{
+    districts.set('');state.listLimit=60;cancelFilterFit();render();
+  },province,clearRegionScope);
   workspace?.ui.setExtraConditionsActive(Boolean(applied || !['all','auto'].includes(state.region)));
   $('extraFilterCount').textContent = count;
   $('extraFilterCount').hidden = !count;
@@ -685,14 +688,32 @@ async function refresh() {
   finally { refreshing = false; }
 }
 
+async function clearRegionScope() {
+  cancelMapSearch();
+  cancelFilterFit();
+  state.navigationRevision++;
+  initialRegionPending = false;
+  districts.set('');
+  state.sharedId = null;
+  state.listLimit = 60;
+  automaticNational = Boolean(state.filters.query.trim());
+  state.region = automaticNational ? 'all' : 'auto';
+  userArea = false;
+  appliedBounds = state.bounds = map?.getBounds() || state.bounds || appliedBounds;
+  state.center = map?.getCenter() || state.center;
+  $('regionSelect').value = state.region;
+  await loadRegions();
+}
+
 async function resetFilters() {
   clearTimeout(inputTimer);inputTimer=null;
   districts.set('');
-  if (automaticNational && state.region === 'all') { await changeFilters({...DEFAULT_FILTERS}); return; }
-  requestFilterFit();
   state.filters = { ...DEFAULT_FILTERS };
   state.listLimit = 60;
-  render();
+  cancelFilterFit();
+  if(state.region !== 'auto') await clearRegionScope();
+  else render();
+  if(workspace)workspace.scroller.scrollTop=0;
   const station = currentStation();
   if (station && $('stationDialog').open) renderDetails(station);
 }
@@ -947,6 +968,10 @@ function stationUrl(station) {
   const url = new URL(location.href); url.search = ''; url.hash = '';
   if (demo) url.searchParams.set('demo', '1');
   if(station)url.searchParams.set('station',station.id);
+  else {
+    workspace?.writeView(url.searchParams);
+    if(map?.getMapType?.()==='satellite')url.searchParams.set('mapType','satellite');
+  }
   url.searchParams.set('region',station?.regionCode||state.region);
   if(!station && usesViewport(state.region,userArea))writeSearchArea(url.searchParams,appliedBounds);
   if(!station && districts.value)url.searchParams.set('district',districts.value);
@@ -977,7 +1002,13 @@ async function initializeMap() {
     map = await createMap({ container: $('map'), config, onSelect: id => selectStation(String(id), { origin: 'map' }), onBoundsChange: mapBoundsChanged, onBackgroundClick: () => { if ($('stationDialog').open) closeDetails(); }, onError: error => { if (error?.recoverable) return; $('mapMessage').textContent = error?.message || '지도를 불러오지 못했습니다. 충전소 목록을 이용해 주세요.'; $('mapMessage').hidden = false; } });
     const selected = currentStation();
     if (selected && !preserveSelectedView && hasCoordinates(selected)) map.focus(selected, { zoom: 16 });
-    else if (sharedView) map.setCenter(sharedView.center, sharedView.zoom);
+    else if (sharedView) {
+      map.setCenter(sharedView.center, sharedView.zoom);
+      if(!params.has('station')&&params.get('mapType')==='satellite'&&map.getMapType?.()!=='satellite'){
+        map.toggleMapType?.();
+        workspace.ui.root.querySelector('[data-action=layers]')?.setAttribute('aria-pressed',String(map.getMapType?.()==='satellite'));
+      }
+    }
     else if (demo) map.setCenter({ lat: 37.5658, lng: 126.979 }, DEFAULT_BROWSE_ZOOM);
     else if (initialLocation) map.locate(initialLocation);
     else if(fallbackPoint) map.setCenter(state.center,fallbackPoint.zoom);
@@ -1211,7 +1242,8 @@ await initialGeolocation();
 await initializeMap();
 await refresh();
 publicLists.receive(allStations());
-if (state.filters.query.trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
+if (sharedView && !params.has('station') && params.get('mode')==='list') setMobileView('list');
+else if (!sharedView && state.filters.query.trim() && window.matchMedia?.('(max-width:760px)').matches) setMobileView('list');
 // A collapsed mobile sheet can measure zero when the list is first mounted.
 // Recheck existing placements when the real scroll container gains width.
 let lastListWidth;
