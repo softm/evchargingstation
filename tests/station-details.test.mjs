@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {stationStatusCounts, floorLabel, stationFloors, chargerLocation, chargerRowsHTML, statusSummaryHTML, tariffGuideHTML, stationFeeCoverage} from '../public/js/station-details.js';
+import {stationStatusCounts, floorLabel, stationFloors, chargerLocation, chargerRowsHTML, statusSummaryHTML, publicCardRatesHTML, tariffGuideHTML, stationFeeCoverage} from '../public/js/station-details.js';
 
 const now = Date.parse('2026-10-21T00:00:00Z');
 const observedAt = '2026-10-20T23:59:00Z';
@@ -96,9 +96,16 @@ test('member and nonmember prices are separate; public prices are never assigned
   assert.doesNotMatch(missingPower,/348.4원/);
   assert.match(missingPower,/출력 미확인/);
   const guide=tariffGuideHTML(catalog,{operatorId:'NT',operatorName:'NICE인프라'});
-  assert.match(guide,/이 충전소의 회원·비회원 요금은 아직 확인되지 않았습니다/);
+  assert.match(guide,/회원·비회원 요금 미확인/);
   assert.doesNotMatch(guide,/위에서 확인|reference-price-table|348.4원/);
-  assert.match(tariffGuideHTML(catalog,{operatorId:'ME',chargers:[charger('2')]}),/기후부 운영 공공충전시설/);
+  const station={operatorId:'NT',chargers:[charger('2'),charger('3',{outputKw:7}),charger('2',{outputKw:null})]};
+  const rates=publicCardRatesHTML(catalog,station);
+  assert.match(rates,/기후부 회원카드 기준/);
+  assert.deepEqual([...rates.matchAll(/<strong>([0-9.]+)<\/strong>/g)].map(m=>Number(m[1])),[295,307.2,325.6,348.4,393.1]);
+  assert.equal((rates.match(/class="has-output"/g)||[]).length,2);
+  assert.equal(publicCardRatesHTML(catalog,station,{demo:true}),'');
+  assert.equal(publicCardRatesHTML(null,station),'');
+  assert.equal(publicCardRatesHTML({operators:[]},station),'');
 });
 
 test('fee coverage counts only matching operator, power and membership and reports partial coverage honestly',()=>{
@@ -108,11 +115,11 @@ test('fee coverage counts only matching operator, power and membership and repor
   assert.deepEqual(stationFeeCoverage(catalog,station,{demo:true}),{total:2,member:0,nonmember:0});
   const guide=tariffGuideHTML(catalog,station);
   assert.match(guide,/충전기 2기 중 회원 요금 1기 · 비회원 요금 0기/);
-  assert.match(guide,/실시간 결제단가는 연결되어 있지 않습니다/);
-  assert.doesNotMatch(guide,/회원·비회원 요금은 아직 확인되지/);
+  assert.match(guide,/실시간 결제단가 미제공/);
+  assert.doesNotMatch(guide,/회원·비회원 요금 미확인/);
   const rows=chargerRowsHTML(station,{},catalog,{now});
   assert.equal((rows.match(/요금 자료 미확인/g)||[]).length,1);
-  assert.match(tariffGuideHTML(null,station),/회원·비회원 요금은 아직 확인되지/);
+  assert.match(tariffGuideHTML(null,station),/회원·비회원 요금 미확인/);
 });
 
 test('all upstream charger metadata is escaped, IDs preserve leading zeros, and demo never displays a real tariff',()=>{
@@ -132,4 +139,19 @@ test('old charging reports and future start timestamps are not presented as an o
     const html=chargerRowsHTML({chargers:[record]},{},null,{now});
     assert.doesNotMatch(html,/<dt>현재 충전 시작/);
   }
+});
+
+test('GS ChargeV standard is distinct from station quotes, promotions and other operators',()=>{
+  const station={operatorId:'ZZ',operatorName:'GS차지비',chargers:[charger('2',{outputKw:7}),charger('2',{outputKw:50})]};
+  const html=tariffGuideHTML(catalog,station);
+  assert.match(html,/GS차지비 표준요금/);
+  assert.match(html,/서울시 지원사업/);
+  assert.match(html,/충전기별 적용 요금 미확인/);
+  assert.deepEqual([...html.matchAll(/<td>(\d+)<\/td><td>(\d+)<\/td>/g)].map(m=>m.slice(1).map(Number)),
+    [259,295,307,325,345,345].map(member=>[member,470]));
+  assert.equal((html.match(/class="has-output"/g)||[]).length,2);
+  assert.doesNotMatch(chargerRowsHTML(station,{},catalog,{now}),/470|charger-prices/);
+  assert.equal(stationFeeCoverage(catalog,station).member,0);
+  assert.doesNotMatch(tariffGuideHTML(catalog,{...station,operatorName:'GS칼텍스'}),/470|chargev-standard/);
+  assert.equal(tariffGuideHTML(catalog,station,{demo:true}),'');
 });

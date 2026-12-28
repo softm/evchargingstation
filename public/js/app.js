@@ -29,7 +29,7 @@ import { LiveStatusClient } from './live-status.js';
 import { DEFAULT_FILTERS, SPEEDS, chargerState, chargerSpeed, operatorKey, isOpen24, summarizeStation, filterStations, typeInfo, distanceKm, hasCoordinates, insideMapBounds, safePhone, sourceUrl } from './domain.js';
 import { compareStations, nearbyAlternatives, estimateChargingCost } from './discovery.js';
 import { facilityName, facilityDetailName } from './fees.js';
-import { stationFloors, statusSummaryHTML, chargerRowsHTML, tariffGuideHTML } from './station-details.js';
+import { stationFloors, statusSummaryHTML, chargerRowsHTML, publicCardRatesHTML, tariffGuideHTML } from './station-details.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -751,7 +751,7 @@ function nearbyHTML(station) {
 
 function costHTML(station) {
   const draft = costDrafts.get(station.id) || {energy:'20',price:''};
-  return `<section data-hn-card="inset" class="detail-section"><h3>예상 충전 비용 계산</h3><p class="detail-freshness">운영사에서 확인한 단가를 직접 입력하세요. 회원·비회원·로밍·출력 구간에 따라 단가가 달라집니다.</p><div class="cost-fields"><label>충전량 (kWh)<input id="costEnergy" type="number" inputmode="decimal" min="0.1" max="1000" step="0.1" value="${esc(draft.energy)}"></label><label>확인한 단가 (원/kWh)<input id="costPrice" type="number" inputmode="decimal" min="0.1" max="5000" step="0.1" placeholder="직접 입력" value="${esc(draft.price)}"></label></div><output id="costResult" class="cost-result" for="costEnergy costPrice" aria-live="polite"></output><p class="detail-freshness">입력한 단가 × 충전량의 참고값입니다. 주차비·로밍 할증·할인은 포함하지 않습니다.</p></section>`;
+  return `<section data-hn-card="inset" class="detail-section"><h3>예상 충전 비용 계산</h3><p class="detail-freshness">운영사에서 확인한 단가를 입력하세요.</p><div class="cost-fields"><label>충전량 (kWh)<input id="costEnergy" type="number" inputmode="decimal" min="0.1" max="1000" step="0.1" value="${esc(draft.energy)}"></label><label>확인한 단가 (원/kWh)<input id="costPrice" type="number" inputmode="decimal" min="0.1" max="5000" step="0.1" placeholder="직접 입력" value="${esc(draft.price)}"></label></div><output id="costResult" class="cost-result" for="costEnergy costPrice" aria-live="polite"></output><p class="detail-freshness">입력한 단가 × 충전량의 참고값입니다. 주차비·로밍 할증·할인은 포함하지 않습니다.</p></section>`;
 }
 
 function updateCost() {
@@ -919,6 +919,8 @@ function renderDetails(station) {
       <span${station.parkingFree !== true ? ' class="warning"' : ''}>${esc(station.parkingFree === true ? '주차 무료 등록' : station.parkingFree === false ? '주차 유료 등록' : '주차료 미확인')}</span>
       <span${station.restricted !== false ? ' class="warning"' : ''}>${esc(station.restricted === true ? '이용 대상 제한' : station.restricted === false ? '이용 제한 없음 등록' : '출입 조건 미확인')}</span></div>
       ${station.restrictionReason ? `<p class="visit-restriction">출입 안내: ${esc(station.restrictionReason)}</p>` : ''}</section>
+    <section data-hn-card="inset" class="detail-section" id="ev-fees" tabindex="-1"><h3>요금 안내</h3>${demo ? '<p class="detail-explanation">화면 체험용 · 실제 요금이 아닙니다.</p>' : publicCardRatesHTML(state.fees, station) + tariffGuideHTML(state.fees, station)}</section>
+    ${costHTML(station)}
     <section data-hn-card="inset" class="detail-section" id="ev-units" tabindex="-1"><div class="charger-section-heading"><h3>충전기별 정보</h3><span>전체 ${(station.chargers || []).length}기</span></div>
       ${chargerRowsHTML(station, region, state.fees, options)}</section>
     <section data-hn-card="inset" class="detail-section"><h3>시설·이용 안내</h3><dl class="detail-info">
@@ -933,8 +935,6 @@ function renderDetails(station) {
       ${station.note ? `<dt>참고 사항</dt><dd class="info-multiline">${esc(station.note)}</dd>` : ''}</dl>
       <details class="charging-guide" data-detail-section="facility-record"><summary>기타 시설 등록 정보</summary><p>${esc(convenience)}</p></details>
       ${!demo ? '<p class="detail-explanation"><a class="official-fee" href="https://www.ev.or.kr/nportal/monitor/evMap.do" target="_blank" rel="noopener noreferrer">공식 지도에서 충전소명으로 검색 ↗</a></p>' : ''}</section>
-    <section data-hn-card="inset" class="detail-section" id="ev-fees" tabindex="-1"><h3>요금 안내</h3>${demo ? '<p class="detail-explanation">화면 체험용 · 실제 요금이 아닙니다.</p>' : tariffGuideHTML(state.fees, station)}</section>
-    ${costHTML(station)}
     ${nearbyHTML(station)}
     <footer class="detail-foot"><p>${demo ? '가상 데이터 · 실제 이용 정보와 무관합니다.' : `출처: <a href="${esc(sourceUrl(state.manifest?.source?.url))}" target="_blank" rel="noopener noreferrer">한국환경공단 전기자동차 충전소 정보</a>`}</p>
       <p>시설 정보 갱신: ${formatTime(region?.inventoryUpdatedAt, true)}<br>표시 시각은 한국 시간입니다.</p>

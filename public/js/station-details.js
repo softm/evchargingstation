@@ -93,7 +93,7 @@ export function chargerRowsHTML(station, region, catalog, {now = Date.now(), thr
   const time = value => esc(formatTime(value, true));
   const coverage = stationFeeCoverage(catalog,station,{demo});
   const hasStationPrices = coverage.member || coverage.nonmember;
-  return (station.chargers || []).map(charger => {
+  const rows = (station.chargers || []).map(charger => {
     const check = chargerState(charger, region, now, threshold);
     const connector = typeInfo(charger.type);
     const tier = OUTPUT_TIERS.find(item => item.key === chargerSpeed(charger));
@@ -119,7 +119,46 @@ export function chargerRowsHTML(station, region, catalog, {now = Date.now(), thr
         <dt>마지막 충전 시작</dt><dd>${time(charger.lastStartedAt)}</dd><dt>마지막 충전 종료</dt><dd>${time(charger.lastEndedAt)}</dd></dl>
         </details>
     </article>`;
-  }).join('') || '<p class="detail-explanation">등록된 충전기 정보가 없습니다.</p>';
+  });
+  if (!rows.length) return '<p class="detail-explanation">등록된 충전기 정보가 없습니다.</p>';
+  const limit = 5;
+  if (rows.length <= limit) return rows.join('');
+  return rows.slice(0,limit).join('') + `<details class="charger-more" data-detail-section="more-chargers">
+    <summary><span>더보기 (${rows.length-limit})</span><span>접기</span></summary>${rows.slice(limit).join('')}</details>`;
+}
+
+// A power match says nothing about a private operator's contract or payment method.
+export function publicCardRatesHTML(catalog, station, {demo = false} = {}) {
+  if (demo || !Array.isArray(catalog?.operators)) return '';
+  const tiers = OUTPUT_TIERS.map(tier => ({...tier, quote:chargerFee(catalog,{operatorId:'ME'},{outputKw:tier.kw})}));
+  if (!tiers.every(({quote}) => quote?.basis === 'official_tier' && quote.min === quote.max)) return '';
+  const installed = new Set((station.chargers || []).map(chargerSpeed));
+  return `<section class="public-card-rates" aria-label="기후에너지환경부 회원카드 참고 단가">
+    <h4>기후부 회원카드 기준 <small>원/kWh</small></h4>
+    <div class="rate-tiers">${tiers.map(tier => `<div${installed.has(tier.key) ? ' class="has-output"' : ''}>
+      <span>${tier.name}</span><strong>${tier.quote.min.toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:2})}</strong>
+      <small>${tier.range}</small>${installed.has(tier.key) ? '<b>설치 출력</b>' : ''}</div>`).join('')}</div>
+    <p>기후부 공공충전기·제휴 로밍 기준 · 현장 결제가는 다를 수 있어요.</p></section>`;
+}
+
+// GS ChargeV publishes a separate schedule for Seoul-supported sites and prices
+// per connector. Never infer a station quote from its plant rating or address.
+function chargeVStandard(station) {
+  const operator = String(station.operatorName || '').replace(/\s+|㈜|\(주\)/g,'').toUpperCase();
+  if (!['GS차지비','지에스차지비'].includes(operator)) return '';
+  const member = {slow:295, medium:307, fast50:325, fast100:345, ultra:345};
+  const tiers = [{key:'outlet',name:'과금형',range:'3 kW'}, ...OUTPUT_TIERS];
+  const installed = new Set((station.chargers || []).map(charger => charger.outputKw === 3 ? 'outlet' : chargerSpeed(charger)));
+  return `<section class="chargev-standard">
+    <h4>GS차지비 표준요금 <small>원/kWh</small></h4>
+    <table><thead><tr><th scope="col">커넥터 출력</th><th scope="col">회원</th><th scope="col">비회원</th></tr></thead>
+      <tbody>${tiers.map(t => `<tr${installed.has(t.key) ? ' class="has-output"' : ''}>
+        <th scope="row">${t.name}<small>${t.range}</small></th>
+        <td>${t.key === 'outlet' ? 259 : member[t.key]}</td><td>470</td></tr>`).join('')}</tbody>
+    </table>
+    <small>커넥터당 최소 정격 기준 · 서울시 지원사업·할인 등 예외</small>
+    <a class="official-fee" href="https://www.gschargev.co.kr/pricing.html" target="_blank" rel="noopener noreferrer">GS차지비 요금표 · 2026.08.01 기준 ↗</a>
+  </section>`;
 }
 
 export function tariffGuideHTML(catalog, station, {demo = false} = {}) {
@@ -129,9 +168,12 @@ export function tariffGuideHTML(catalog, station, {demo = false} = {}) {
   const operator = catalog?.operators?.find(item => item.operatorId === String(station.operatorId).toUpperCase());
   const source = catalog?.mode === 'licensed_publisher' ? 'https://chargeinfo.ksga.org/front/fee/feeTable'
     : 'https://ev.or.kr/nportal/evcarInfo/initEvcarChargePriceV2.do';
-  const reference = catalog?.operators?.find(item => item.operatorId === 'ME');
-  const tiers = OUTPUT_TIERS.map(tier => ({...tier, quote:chargerFee(catalog,{operatorId:'ME'},{outputKw:tier.kw})}));
-  const hasReference = String(station.operatorId).toUpperCase() === 'ME' && reference && tiers.every(tier => tier.quote?.basis === 'official_tier');
-  return `<div class="tariff-guidance${hasPrices ? '' : ' tariff-unavailable'}"><p><strong>${hasPrices ? '확인된 참고 요금만 표시합니다.' : '이 충전소의 회원·비회원 요금은 아직 확인되지 않았습니다.'}</strong></p><p>${hasPrices ? `충전기 ${coverage.total}기 중 회원 요금 ${coverage.member}기 · 비회원 요금 ${coverage.nonmember}기의 자료가 연결되어 있습니다. 제공된 단가만 충전기 카드에 표시합니다.` : '충전기 카드에 가격이 없거나 미확인이어도 무료라는 뜻은 아닙니다.'}</p><p>운영사: ${esc(station.operatorName || '미확인')}${hasPrices ? ` · 요금표 갱신일 ${esc(operator?.updatedAt || '미확인')}` : ''}</p><p>충전기별 실시간 결제단가는 연결되어 있지 않습니다. 회원·할인·시간대·로밍과 현장 안내에 따라 실제 결제금액이 달라질 수 있습니다.</p><a class="official-fee" href="${source}" target="_blank" rel="noopener noreferrer">사업자별 공식 요금·로밍 안내 ↗</a></div>
-    ${hasReference ? `<details class="charging-guide" data-detail-section="public-tariff"><summary>기후부 공공충전시설 회원 요금 기준표</summary><p>기후부 운영 공공충전시설의 공표 회원 요금입니다. 선택한 충전소의 운영사 요금과 구분해 참고하세요.</p><table class="reference-price-table"><caption>공공충전시설 출력별 공표 회원 요금 · 원/kWh</caption><thead><tr><th scope="col">출력 구분</th><th scope="col">요금</th></tr></thead><tbody>${tiers.map(tier => `<tr><th scope="row">${tier.name}<small>${tier.range}</small></th><td>${esc(feeLabel(tier.quote))}</td></tr>`).join('')}</tbody></table><p>요금표 갱신일 ${esc(reference.updatedAt || '미확인')} · <a href="https://ev.or.kr/nportal/evcarInfo/initEvcarChargePriceV2.do" target="_blank" rel="noopener noreferrer">공식 요금표</a></p></details>` : ''}`;
+  const standard = !hasPrices && chargeVStandard(station);
+  if (standard) return standard + '<p class="charger-fee-missing">충전기별 적용 요금 미확인</p>';
+  const label = hasPrices ? `충전기 ${coverage.total}기 중 회원 요금 ${coverage.member}기 · 비회원 요금 ${coverage.nonmember}기`
+    : '회원·비회원 요금 미확인';
+  return `<div class="tariff-guidance${hasPrices ? '' : ' tariff-unavailable'}">
+    <strong>${esc(station.operatorName || '운영사 미확인')} · ${label}</strong>
+    ${hasPrices ? `<p>공시 참고가 · 실시간 결제단가 미제공 · 갱신일 ${esc(operator?.updatedAt || '미확인')}</p>` : ''}
+    <a class="official-fee" href="${source}" target="_blank" rel="noopener noreferrer">사업자별 요금·로밍 확인 ↗</a></div>`;
 }
