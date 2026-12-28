@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {summarizeStation} from '../public/js/domain.js';
-import {buildMarkerModels,markerHtml} from '../public/js/map.js';
+import {buildMarkerModels,markerHtml,densePins,pinPriority} from '../public/js/map.js';
 
 const now = Date.parse('2026-12-28T01:00:00Z');
 function pin(codes, restricted = false, filters = {}) {
@@ -36,4 +36,15 @@ test('only eligible fresh waiting chargers set speed, total remains station-wide
   assert.equal(pin('3s').speed, '');
   assert.equal(pin('33').speed, '');
   assert.notEqual(markerHtml(pin('23')),markerHtml(pin('22')));
+});
+
+test('dense city views collapse ordinary pins and keep selected, rank and waiting pins above others', () => {
+  assert.equal(densePins(307,390,880),true);
+  assert.equal(densePins(598,1440,880),true);
+  assert.equal(densePins(10,390,880),false);
+  const waiting = {number:8000,tone:'available'};
+  const ranked = {rank:5,number:5,tone:'unknown'};
+  assert.ok(pinPriority({selected:true}) > pinPriority(ranked));
+  assert.ok(pinPriority(ranked) > pinPriority(waiting));
+  assert.ok(pinPriority(waiting) > pinPriority({number:6,tone:'unknown'}));
 });
