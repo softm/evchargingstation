@@ -512,7 +512,7 @@ async function fetchRegion(entry, force) {
   catch (error) {
     if (!String(error.message).includes('(404)')) throw error;
     // Immutable release paths may expire between the manifest and region request.
-    const freshManifest = await client.manifest();
+    const freshManifest = await client.manifest(undefined, {recover:true});
     const updated = freshManifest.regions.find(region => String(region.code) === String(entry.code));
     if (!updated || updated.path === entry.path) throw error;
     state.manifest = freshManifest;
@@ -526,7 +526,10 @@ async function loadRegions(force = false) {
   const entries = regionEntries();
   const codes = entries.map(region => String(region.code));
   const epoch = ++state.loadEpoch;
-  if (!force && codes.join(',') === state.activeCodes.join(',') && codes.every(code => Array.isArray(state.regions.get(code)?.stations))) { state.loading = false; render(); return; }
+  if (!force && codes.join(',') === state.activeCodes.join(',') && entries.every(entry => {
+    const loaded = state.regions.get(String(entry.code));
+    return Array.isArray(loaded?.stations) && (demo || loaded.sourcePath === entry.path);
+  })) { state.loading = false; render(); return; }
   state.activeCodes = codes;
   state.loading = true;
   state.partialError = '';
@@ -571,7 +574,7 @@ async function loadNationwide() {
       try { data = await client.nationwide(state.manifest.searchIndex); }
       catch (error) {
         if (!String(error.message).includes('(404)')) throw error;
-        const freshManifest = await client.manifest();
+        const freshManifest = await client.manifest(undefined, {recover:true});
         if (epoch !== state.loadEpoch) return;
         state.manifest = freshManifest;
         data = await client.nationwide(freshManifest.searchIndex);
@@ -597,8 +600,10 @@ async function loadNationwide() {
   }
 }
 
+let refreshing = false;
 async function refresh() {
-  if (state.loading) return;
+  if (state.loading || refreshing) return;
+  refreshing = true;
   state.loading = true;
   state.error = '';
   render();
@@ -620,6 +625,7 @@ async function refresh() {
     await loadRegions(true);
     void refreshSelectedStatus();
   } catch (error) { state.error = error.message || '네트워크 연결을 확인해 주세요.'; state.loading = false; render(); }
+  finally { refreshing = false; }
 }
 
 async function resetFilters() {
