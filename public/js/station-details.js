@@ -1,6 +1,6 @@
 // SOFTM-DETAIL-GUIDE 날짜:20261021 : 공식 지도 상세의 정보 구조를 참고한 쉬운 안내.
 import { chargerState, chargerSpeed, chargerMatches, typeInfo } from './domain.js';
-import { chargerFee, feeLabel } from './fees.js';
+import { chargerFee, feeLabel, CHARGEV_STANDARD, isChargeV, chargeVPrices } from './fees.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 export const OUTPUT_TIERS = Object.freeze([
@@ -89,16 +89,29 @@ function priceHTML(quote, label) {
   return `<div><dt>${label}</dt><dd>${quote ? `<strong>${esc(feeLabel(quote))}</strong><small>${quote.basis === 'official_tier' ? '공표 요금' : '공시 범위'}</small>` : '<span class="price-unknown">미확인</span>'}</dd></div>`;
 }
 
+function chargeVPriceHTML(item) {
+  if (!item) return '<p class="charger-fee-missing">충전기 정보 대조 필요 · 적용가 미확인</p>';
+  const {applied,band,locationMismatch} = item;
+  const standard = CHARGEV_STANDARD.member[band];
+  const source = applied ? `<a class="official-fee" href="${esc(applied.source)}" target="_blank" rel="noopener noreferrer">운영사 확인 · ${esc(applied.checkedAt.slice(0,10))} UTC</a>` : '';
+  const cell = (label, value) => `<div><dt>${label}</dt><dd>${value == null ? '미확인' : esc(feeLabel({min:value,max:value}))}</dd></div>`;
+  return `${locationMismatch ? '<span data-hn-badge="caution">설치 위치 재확인</span>' : ''}
+    ${applied ? `<strong>직접 결제 적용가</strong><dl class="charger-prices" aria-label="직접 결제 적용가">${cell('회원',applied.member)}${cell('비회원',applied.nonmember)}</dl>${source}`
+      : '<p class="charger-fee-missing">적용가 미확인</p>'}
+    <p class="charger-standard">표준요금 · 회원 ${standard}원 · 비회원 ${CHARGEV_STANDARD.nonmember}원/kWh</p>`;
+}
+
 export function chargerRowsHTML(station, region, catalog, {now = Date.now(), threshold = 600, demo = false, filters = {}, formatTime = value => value || '미확인'} = {}) {
   const time = value => esc(formatTime(value, true));
-  const coverage = stationFeeCoverage(catalog,station,{demo});
-  const hasStationPrices = coverage.member || coverage.nonmember;
+  const chargeV = !demo && (isChargeV(station) || station.id === 'PI313875') ? chargeVPrices(catalog,station,now) : null;
+  const coverage = chargeV ? null : stationFeeCoverage(catalog,station,{demo});
+  const hasStationPrices = coverage?.member || coverage?.nonmember;
   const rows = (station.chargers || []).map(charger => {
     const check = chargerState(charger, region, now, threshold);
     const connector = typeInfo(charger.type);
     const tier = OUTPUT_TIERS.find(item => item.key === chargerSpeed(charger));
-    const member = demo ? null : chargerFee(catalog, station, charger, 'member');
-    const guest = demo ? null : chargerFee(catalog, station, charger, 'nonmember');
+    const member = demo || chargeV ? null : chargerFee(catalog, station, charger, 'member');
+    const guest = demo || chargeV ? null : chargerFee(catalog, station, charger, 'nonmember');
     const tone = !check.fresh || !['2','3','4','5','6'].includes(check.code) ? 'unknown'
       : check.available ? 'available' : check.code === '3' ? 'charging' : 'unavailable';
     const technical = [charger.manufacturer ? `제조사 ${charger.manufacturer}` : '',
@@ -111,7 +124,7 @@ export function chargerRowsHTML(station, region, catalog, {now = Date.now(), thr
       <p class="charger-connector">${esc(connector.name)}${connector.busOnly ? '<b class="bus-only">버스 전용</b>' : ''}</p>
       <div class="charger-spec"><strong>${tier ? `${tier.name} · ${esc(charger.outputKw)} kW` : '출력 미확인'}</strong>${tier ? `<span>${tier.range}</span>` : ''}</div>
       <p class="charger-position">설치 위치 <strong>${esc(chargerLocation(station, charger))}</strong></p>
-      ${member || guest ? `<dl class="charger-prices" aria-label="${esc(charger.id)}번 충전기 요금">${priceHTML(member,'회원')}${priceHTML(guest,'비회원')}</dl>` : hasStationPrices ? '<p class="charger-fee-missing">요금 자료 미확인</p>' : ''}
+      ${chargeV ? chargeVPriceHTML(chargeV.get(charger.id)) : member || guest ? `<dl class="charger-prices" aria-label="${esc(charger.id)}번 충전기 요금">${priceHTML(member,'회원')}${priceHTML(guest,'비회원')}</dl>` : hasStationPrices ? '<p class="charger-fee-missing">요금 자료 미확인</p>' : ''}
       <p class="charger-confirmed">상태 확인 <time>${check.confirmedAt !== null ? time(check.confirmedAt) : '시각 미제공'}</time>${!check.fresh ? `<br><span>마지막 보고: ${esc(check.sourceLabel)} · 현재 상태는 재확인 필요</span>` : ''}</p>
       <details class="charger-technical" data-detail-section="charger-${esc(charger.id)}"><summary>충전기 상세 기록</summary>
         ${technical.length ? `<p>${esc(technical.join(' · '))}</p>` : ''}<dl><dt>상태 변경 시각</dt><dd>${time(charger.statusChangedAt)}</dd>
@@ -144,9 +157,8 @@ export function publicCardRatesHTML(catalog, station, {demo = false} = {}) {
 // GS ChargeV publishes a separate schedule for Seoul-supported sites and prices
 // per connector. Never infer a station quote from its plant rating or address.
 function chargeVStandard(station) {
-  const operator = String(station.operatorName || '').replace(/\s+|㈜|\(주\)/g,'').toUpperCase();
-  if (!['GS차지비','지에스차지비'].includes(operator)) return '';
-  const member = {slow:295, medium:307, fast50:325, fast100:345, ultra:345};
+  if (!isChargeV(station)) return '';
+  const {member,nonmember,source} = CHARGEV_STANDARD;
   const tiers = [{key:'outlet',name:'과금형',range:'3 kW'}, ...OUTPUT_TIERS];
   const installed = new Set((station.chargers || []).map(charger => charger.outputKw === 3 ? 'outlet' : chargerSpeed(charger)));
   return `<section class="chargev-standard">
@@ -154,22 +166,27 @@ function chargeVStandard(station) {
     <table><thead><tr><th scope="col">커넥터 출력</th><th scope="col">회원</th><th scope="col">비회원</th></tr></thead>
       <tbody>${tiers.map(t => `<tr${installed.has(t.key) ? ' class="has-output"' : ''}>
         <th scope="row">${t.name}<small>${t.range}</small></th>
-        <td>${t.key === 'outlet' ? 259 : member[t.key]}</td><td>470</td></tr>`).join('')}</tbody>
+        <td>${member[t.key]}</td><td>${nonmember}</td></tr>`).join('')}</tbody>
     </table>
     <small>커넥터당 최소 정격 기준 · 서울시 지원사업·할인 등 예외</small>
-    <a class="official-fee" href="https://www.gschargev.co.kr/pricing.html" target="_blank" rel="noopener noreferrer">GS차지비 요금표 · 2026.08.01 기준 ↗</a>
+    <a class="official-fee" href="${source}" target="_blank" rel="noopener noreferrer">GS차지비 요금표 · 2026.08.01 기준 ↗</a>
   </section>`;
 }
 
-export function tariffGuideHTML(catalog, station, {demo = false} = {}) {
+export function tariffGuideHTML(catalog, station, {demo = false, now = Date.now()} = {}) {
   if (demo) return '';
+  const standard = chargeVStandard(station);
+  if (standard) {
+    const applied = [...chargeVPrices(catalog,station,now).values()].filter(item => item.applied);
+    const label = applied.length ? `적용가 확인 · 회원 ${applied.filter(i=>i.applied.member !== null).length}기 · 비회원 ${applied.filter(i=>i.applied.nonmember !== null).length}기` : '충전기별 적용 요금 미확인';
+    return standard + `<p class="charger-fee-missing">${label}</p>`;
+  }
+  if (station.id === 'PI313875') return '<p class="charger-fee-missing">운영사 대조 필요 · 적용가 미확인</p>';
   const coverage = stationFeeCoverage(catalog,station);
   const hasPrices = coverage.member || coverage.nonmember;
   const operator = catalog?.operators?.find(item => item.operatorId === String(station.operatorId).toUpperCase());
   const source = catalog?.mode === 'licensed_publisher' ? 'https://chargeinfo.ksga.org/front/fee/feeTable'
     : 'https://ev.or.kr/nportal/evcarInfo/initEvcarChargePriceV2.do';
-  const standard = !hasPrices && chargeVStandard(station);
-  if (standard) return standard + '<p class="charger-fee-missing">충전기별 적용 요금 미확인</p>';
   const label = hasPrices ? `충전기 ${coverage.total}기 중 회원 요금 ${coverage.member}기 · 비회원 요금 ${coverage.nonmember}기`
     : '회원·비회원 요금 미확인';
   return `<div class="tariff-guidance${hasPrices ? '' : ' tariff-unavailable'}">
