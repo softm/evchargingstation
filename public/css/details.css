@@ -41,7 +41,6 @@
 .charger-fee-missing{font-size:12px;line-height:1.8;color:#795b27;margin:10px 0 0}
 .charger-technical{font-size:12px;color:#53695d;line-height:1.8}.charger-technical summary{padding:12px 0;min-height:44px;color:#34553f}.charger-technical dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;margin:10px 0}.charger-technical dt,.charger-technical dd{margin:0}.charger-technical dd{overflow-wrap:anywhere}.charger-technical p{margin:8px 0}
 .charging-guide{margin:12px 0 0;border:1px solid #dce6df;border-radius:9px;font-size:14px;color:#53695d;line-height:1.8;overflow:hidden}.charging-guide summary{padding:11px 12px;min-height:44px;background:#f5f9f6;color:#34553f;font-weight:600}.charging-guide dl{margin:14px}.charging-guide dt{font-weight:650;color:#34553f;margin-top:12px}.charging-guide dt:first-child{margin-top:0}.charging-guide dd{margin:3px 0 12px;overflow-wrap:anywhere}.charging-guide p{margin:14px;overflow-wrap:anywhere}
-.reference-price-table{width:calc(100% - 28px);border-collapse:collapse;margin:14px;font-size:14px;table-layout:fixed}.reference-price-table caption{text-align:left;font-size:12px;color:#53695d;margin-bottom:8px}.reference-price-table th,.reference-price-table td{padding:10px 4px;text-align:left;border-bottom:1px solid #e0e7e2;font-weight:500;overflow-wrap:anywhere}.reference-price-table td{text-align:right}.reference-price-table th small{display:block;font-size:12px;font-weight:400;color:#53695d}.charging-guide a{text-decoration:underline;text-underline-offset:3px}
 .tariff-guidance{font-size:14px;line-height:1.8;color:#53695d}.tariff-guidance p{margin:0 0 10px}.tariff-unavailable{padding:14px;border:1px solid #e5dcc6;border-radius:10px;background:#fffbf2}.tariff-unavailable strong{color:#795b27}
 .station-dialog .official-fee{display:inline-flex;align-items:center;min-height:44px;line-height:1.7;font-size:14px;margin:0;overflow-wrap:anywhere}
 .detail-info{grid-template-columns:78px minmax(0,1fr);gap:13px 12px;font-size:14px;line-height:1.75}.detail-info dd,.detail-info dt{overflow-wrap:anywhere}.detail-info dt{color:#53695d}.detail-info dd{word-break:normal;color:#34553f}.detail-info dd>a[href^="tel:"]{display:inline-flex;align-items:center;min-height:44px}.detail-info .info-multiline{white-space:pre-line}
@@ -58,3 +57,13 @@
   .detail-actions .button{font-size:14px}.detail-actions .icon-only{width:100%}
 }
 @media(max-width:360px){.charger-technical dl{grid-template-columns:1fr;gap:3px}.charger-technical dd{margin-bottom:8px}.detail-info{grid-template-columns:70px minmax(0,1fr);gap:12px 8px}}
+.public-card-rates h4{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px;margin:0 0 10px}
+.public-card-rates small,.public-card-rates p{font-size:12px;color:#53695d;line-height:1.55}
+.rate-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:6px}
+.rate-tiers>div{display:grid;align-content:start;text-align:center;border:1px solid #dce6df;border-radius:10px;padding:9px 2px;font-size:13px;gap:3px}
+.rate-tiers strong{font-size:18px;font-variant-numeric:tabular-nums}
+.rate-tiers .has-output{background:#eefaf4;border-color:#178761;color:#066044}
+.rate-tiers b{font-size:11px}
+.tariff-guidance .official-fee{display:block}
+.charger-more>summary{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #178761;color:#066044;border-radius:10px;cursor:pointer}
+.charger-more:not([open])>summary span:last-child,.charger-more[open]>summary span:first-child{display:none}

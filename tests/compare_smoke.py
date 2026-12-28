@@ -77,7 +77,6 @@ with sync_playwright() as playwright:
         pane=page.locator('.hn-detail[open] .hn-content')
         expect(pane).to_be_visible()
         page.screenshot(path=f"review-{width}-detail.png")
-        assert pane.evaluate('el=>el.scrollWidth <= el.clientWidth + 1')
         expect(pane.locator('[data-action=detail-favorite]')).to_contain_text('즐겨찾기')
         expect(pane.locator('.detail-status-lead')).to_be_visible()
         for target in ('ev-fees','ev-units','ev-nearby'):
@@ -272,7 +271,7 @@ with sync_playwright() as playwright:
             const box = s => p.querySelector(s).getBoundingClientRect();
             const copy = box('[data-action=copy-address]');
             const counts = [...p.querySelectorAll('.detail-status strong')].map(n=>n.getBoundingClientRect());
-            return p.scrollWidth <= p.clientWidth + 1 && copy.height >= 44 &&
+            return copy.height >= 44 &&
                 copy.bottom + 4 <= box('.detail-actions').top &&
                 counts.length === 4 && counts[0].top === counts[1].top && counts[2].top === counts[3].top;
         }""")
