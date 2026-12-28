@@ -28,6 +28,9 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const params = new URLSearchParams(location.search);
+// The Android shell lays its native ad host below the WebView.
+if (/\bEVChargingStationAndroid\/1\b.*\bAdMobNative\/1\b/i.test(navigator.userAgent))
+  document.documentElement.classList.add('ev-native-host');
 const sharedView = parseSharedView(params);
 const config = window.EV_CONFIG || {};
 const client = new DataClient(config);
@@ -812,7 +815,7 @@ function renderDetails(station) {
   content.innerHTML = `
     <div class="detail-toolbar"><h2 id="detailTitle">${esc(station.name)}</h2><button class="icon-button close-detail" type="button" data-action="close" aria-label="충전소 상세 닫기">${icon('close')}</button></div>
     <div class="detail-top"><p class="detail-eyebrow">${demo ? '화면 체험 · 가상 충전소' : esc(station.operatorName || '운영사 미확인')}</p>
-      <p class="detail-address">${esc(station.address || '주소 미확인')}${station.address ? `<button class="icon-button" type="button" data-action="copy-address" aria-label="주소 복사">${icon('copy')}</button>` : ''}${station.detailAddress ? `<br>${esc(station.detailAddress)}` : ''}</p>
+      <p class="detail-address"><span>${esc(station.address || '주소 미확인')}${station.detailAddress ? `<br>${esc(station.detailAddress)}` : ''}</span>${station.address ? `<button class="icon-button" type="button" data-action="copy-address" aria-label="주소 복사">${icon('copy')}</button>` : ''}</p>
       <div class="detail-actions">${nav ? `<a class="button primary" href="${esc(naver)}" target="_blank" rel="noopener noreferrer">${icon('nav')}네이버 지도</a><a class="button" href="${esc(kakao)}" target="_blank" rel="noopener noreferrer">카카오 길찾기</a>` : `<button class="button" type="button" data-action="${demo ? 'demo-navigation' : 'missing-location'}">${icon('nav')}${demo ? '예시 위치' : '위치 미확인'}</button>`}
         <button class="button" type="button" data-action="detail-favorite" aria-pressed="${state.favorites.has(station.id)}"><span aria-hidden="true">${state.favorites.has(station.id) ? '♥' : '♡'}</span>즐겨찾기</button>
         <button class="button icon-only" type="button" data-action="share" aria-label="충전소 공유">${icon('share')}</button></div></div>

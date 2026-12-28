@@ -177,23 +177,22 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
 
 /* Use the width of the detail pane, including the narrow desktop sidebar. */
 .service-ui #detailContent{container-type:inline-size;overflow-wrap:anywhere}
-.service-ui #detailContent .detail-top{padding:12px 14px 8px}
+.service-ui #detailContent .detail-top{padding:10px 12px 8px}
 .service-ui #detailContent .detail-address{margin:0;line-height:1.5}
 .service-ui #detailContent .detail-actions{grid-template-columns:minmax(0,1fr) minmax(105px,38%);margin-top:6px}
 .service-ui #detailContent [data-action=detail-favorite] span{font-size:18px;line-height:1}
 .service-ui #detailContent [data-action=detail-favorite][aria-pressed=true]{background:#e5f6ef;color:#005845;border-color:#70b39c}
 .service-ui #detailContent .detail-section{padding:14px}
 .service-ui #detailContent .detail-section h3{margin:0 0 8px}
-.service-ui #detailContent .ev-overview{padding-top:6px}
-.service-ui #detailContent .detail-status-lead{padding:10px 12px;gap:3px}
+.service-ui #detailContent .detail-status-lead{padding:9px 12px;gap:3px;line-height:1.4}
 .service-ui #detailContent .detail-status-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.service-ui #detailContent .detail-status{padding:8px 2px;white-space:normal;word-break:keep-all;gap:3px}
+.service-ui #detailContent .detail-status{padding:7px 2px;justify-content:space-between;white-space:normal;word-break:keep-all;gap:3px}
 .service-ui #detailContent .detail-status span{font-size:12px;white-space:normal}
 .service-ui #detailContent .detail-status strong{font-size:21px}
 .service-ui #detailContent .detail-status-update{display:flex;flex-wrap:wrap;align-items:center;gap:8px;line-height:1.5}
-.service-ui #detailContent .detail-status-update p{flex:1 1 145px;margin:0}
-.service-ui #detailContent .detail-status-update button{width:auto;min-height:44px;flex:1 1 120px;white-space:normal}
-.service-ui #detailContent .ev-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 12px 12px}
+.service-ui #detailContent .detail-status-update p{flex:1 1 128px;margin:0}
+.service-ui #detailContent .detail-status-update button{width:auto;min-height:44px;flex:1 1 116px;padding:6px;font-size:13px;white-space:normal}
+.service-ui #detailContent .ev-jumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 12px 8px}
 .service-ui #detailContent .ev-jumps button{border:1px solid #b6d6cc;background:#eef8f4;color:#064f42;font:inherit;font-size:13px;font-weight:700;word-break:keep-all;padding:6px 3px;border-radius:10px;min-height:44px;cursor:pointer}
 .service-ui #detailContent .ev-jumps button:hover{background:#daf1e9}
 .service-ui #detailContent .detail-section:focus-visible{outline:2px solid #00735c;outline-offset:-3px}
@@ -201,7 +200,8 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
 .service-ui #detailContent .charger-detail-heading{flex-wrap:wrap;gap:6px}
 @container (max-width:340px){
  .service-ui #detailContent .detail-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .service-ui #detailContent .detail-status{flex-direction:row;justify-content:space-evenly;align-items:center}
+ .service-ui #detailContent .detail-status{flex-direction:row;justify-content:space-between;align-items:center;padding-inline:7px}
+ .service-ui #detailContent .ev-jumps button{font-size:12px}
 }
 
 .service-ui[data-care-layout] .results-title h2{font-size:14px}
@@ -210,3 +210,23 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
 .service-ui[data-care-layout] .search-panel :is(.select-row,.filter-chips){gap:6px;min-width:0}
 .service-ui[data-care-layout] .search-panel .select-row>label{min-width:0}
 @media(max-width:360px){.service-ui[data-care-layout] .hn-tools .hn-count::before{content:none}}
+
+/* Android mounts its own bottom surface outside the WebView. */
+.ev-native-host .service-ui{--hn-safe-bottom:0px}
+.ev-native-host body:has(.service-ui)>main:has(.service-ui){margin-bottom:0}
+.service-ui .hn-detail .hn-content:has(#detailContent){padding:0;scroll-padding-block:8px}
+.service-ui #detailContent .detail-address{display:flex;align-items:center;gap:8px}
+.service-ui #detailContent .detail-address span{flex:1;min-width:0}
+.service-ui #detailContent .detail-address .icon-button{margin:0;flex:none}
+.service-ui #detailContent .detail-eyebrow{margin:0}
+.service-ui #detailContent .ev-overview{padding:4px 12px 10px}
+.service-ui #detailContent .detail-status-lead strong{order:-1;word-break:keep-all}
+.service-ui #detailContent .detail-status-scope{margin:8px 0 4px}
+.service-ui #detailContent .detail-confirmed{display:block}
+.service-ui #detailContent .detail-confirmed strong{display:block;font-variant-numeric:tabular-nums}
+.service-ui #detailContent .detail-status-update{margin:8px 0}
+.service-ui #detailContent .detail-explanation{margin:6px 0;line-height:1.45}
+@media(max-width:1000px){
+ .service-ui .hn-detail .hn-bar{padding:6px 10px;flex-shrink:0}
+ .service-ui .hn-detail .hn-bar strong{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:16px}
+}

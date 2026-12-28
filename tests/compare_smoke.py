@@ -220,5 +220,33 @@ with sync_playwright() as playwright:
         assert sheet.locator(".adfit-creative iframe").count()==0
         sheet.close()
         print("PASS sheet layout",width,flush=True)
+    # The native shell puts its ad below the WebView. A browser still needs the OS inset.
+    for width, native in ((384, False), (320, True), (384, True), (412, True)):
+        ua = "Mozilla/5.0 (Linux; Android 15; wv)" + (" EVChargingStationAndroid/1 AdMobNative/1" if native else "")
+        mobile = browser.new_page(viewport={"width":width, "height":750}, user_agent=ua, service_workers="block")
+        mobile.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
+        cdp = mobile.context.new_cdp_session(mobile)
+        cdp.send("Emulation.setSafeAreaInsetsOverride", {"insets":{"bottom":48}})
+        mobile.goto(origin + "?demo=1" + ("&ad-preview=1" if native else ""))
+        nav = mobile.locator(".hn-bottomnav")
+        expect(nav).to_be_visible()
+        expect(nav).to_have_css("padding-bottom", "4px" if native else "48px")
+        expect(mobile.locator("#bottomAd")).to_be_hidden()
+        assert nav.evaluate('n => Math.abs(n.getBoundingClientRect().bottom - innerHeight) < 1')
+        mobile.locator('.hn-segment [data-mode=list]').click()
+        mobile.locator('.hn-row').first.click()
+        pane = mobile.locator('.hn-detail[open] .hn-content')
+        expect(pane.locator('.detail-status-grid')).to_be_visible()
+        assert pane.evaluate("""p => {
+            const box = s => p.querySelector(s).getBoundingClientRect();
+            const copy = box('[data-action=copy-address]');
+            const counts = [...p.querySelectorAll('.detail-status strong')].map(n=>n.getBoundingClientRect());
+            return p.scrollWidth <= p.clientWidth + 1 && copy.height >= 44 &&
+                copy.bottom + 4 <= box('.detail-actions').top &&
+                counts.length === 4 && counts[0].top === counts[1].top && counts[2].top === counts[3].top;
+        }""")
+        mobile.screenshot(path=f"review-{width}-{'native' if native else 'web'}-station.png")
+        mobile.close()
+        print("PASS station layout",width,native,flush=True)
     browser.close()
 server.shutdown()
