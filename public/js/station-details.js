@@ -1,5 +1,5 @@
 // SOFTM-DETAIL-GUIDE 날짜:20261021 : 공식 지도 상세의 정보 구조를 참고한 쉬운 안내.
-import { chargerState, chargerSpeed, chargerMatches, typeInfo } from './domain.js';
+import { chargerState, chargerSpeed, chargerMatches, summarizeStation, typeInfo } from './domain.js';
 import { chargerFee, feeLabel, CHARGEV_STANDARD, isChargeV, chargeVPrices } from './fees.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -60,6 +60,7 @@ export function statusSummaryHTML(station, region, {now = Date.now(), threshold 
   const c = stationStatusCounts(station, region, now, threshold);
   if (!c.total) return '<p class="detail-status-lead unknown"><strong>등록된 충전기 정보가 없어요</strong></p>';
   const filtered = hasChargerFilter(filters);
+  const {maxPower}=summarizeStation(station,region,filters,now,threshold);
   // Availability is a result, not evidence that incompatible equipment is absent.
   // Keep unknown compatible chargers in this message even with the waiting filter on.
   const selected = filtered ? stationStatusCounts({chargers:(station.chargers || []).filter(charger => chargerMatches(charger,{...filters,available:false},region,now,threshold))},region,now,threshold) : c;
@@ -73,6 +74,7 @@ export function statusSummaryHTML(station, region, {now = Date.now(), threshold 
   const minutes = latest === null ? null : Math.max(0,Math.floor((now - latest) / 60000));
   const age = minutes === null ? '시각 미제공' : minutes < 1 ? '방금 확인' : minutes < 60 ? `${minutes}분 전 확인` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분 전 확인`;
   return `<div class="detail-status-lead ${selected.available ? 'available' : 'unknown'}"><span>${filtered ? `커넥터·출력 조건 일치 ${selected.total}기 / 전체 ${c.total}기` : `충전소 전체 ${c.total}기 기준`}${filters.available && !selected.available ? ` · 충전 대기 필터 일치 0기` : ''}</span><strong>${message}</strong>${selected.unknown ? `<small>${selected.total}기 중 ${selected.unknown}기는 현재 상태를 다시 확인해 주세요.</small>` : ''}</div>
+    ${maxPower ? `<p class="detail-status-scope">${filtered?'조건 일치':'전체'} 최대 출력 ${maxPower} kW</p>` : ''}
     ${selected.total !== c.total ? `<p class="detail-status-scope">충전소 전체 ${c.total}기 · 검색 조건 밖 충전기도 포함</p>` : ''}
     <div class="detail-status-grid" aria-label="충전소 전체 충전기 상태 요약">${items.map(([key,label]) => `<div class="detail-status ${key}${c[key] === 0 ? ' is-zero' : ''}"><span>${label}</span><strong>${c[key]}<small>기</small></strong></div>`).join('')}</div>
     <div class="detail-status-update"><p><span class="detail-confirmed">가장 최근 상태 확인 <strong>${latest === null ? '시각 미제공' : esc(formatTime(latest,true))}</strong></span>${latest === null ? '' : age}${latest !== null && now - latest > threshold * 1000 ? ' · 상태 수집 지연' : ''}</p><button class="button" type="button" data-action="refresh-status"${liveStatus?.pending ? ' disabled aria-busy="true"' : ''}>${liveStatus ? liveStatus.pending ? '충전 상태 확인 중…' : '충전 상태 다시 확인' : '게시된 최신 자료 확인'}</button></div>

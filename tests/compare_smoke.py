@@ -313,6 +313,18 @@ with sync_playwright() as playwright:
         page.wait_for_timeout(450)
         after=measurement()
         assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=1,(before,after)
+        expect(target.locator('.hn-row')).to_be_focused()
+        # A second render starts while the first has temporarily detached the list.
+        for queued in [False,True]:
+            page.evaluate("""queued=>{
+              const list=document.getElementById('listContent');
+              const draw=()=>list.dispatchEvent(new Event('comparisonchange'));
+              draw();if(queued)queueMicrotask(draw);else draw();
+            }""",queued)
+            expect(target.locator('.hn-row')).to_be_focused()
+            page.wait_for_timeout(180)
+            after=measurement()
+            assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=2,(before,after)
         page.close()
         print("PASS detail status and list return",width,flush=True)
     # Verify the sheet transition with preview slots only. No ad SDK or live data.

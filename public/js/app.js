@@ -1,4 +1,4 @@
-import {bindFilterDraft,createResultReturn} from './result-return-0.4.59.mjs';
+import {bindFilterDraft,createResultReturn} from './result-return-0.4.63.mjs';
 // Address tools @ softm/hannun-map-web b4b280b127b5259b9cc29ee6f512c4936cfd45f7
 import {createPlaceSearch,mountSearchTools} from './address-b4b280b127/discovery-tools.mjs';
 // softm/hannun-map-web @ 23b108589599cfcd3e0e440e9ec9af4d8a842375
@@ -126,15 +126,13 @@ let selectionOrigin = 'list';
 let listScrollSelection;
 const reading=createResultReturn();
 const findCard=id=>[...workspace.scroller.querySelectorAll('.station-card')].find(node=>node.dataset.stationId===String(id));
-let readOrder=null;
+
 function releaseReading(){
   reading.reset();
-  readOrder=null;
 }
 function captureReading(id){
   const node=findCard(id);
   if(!node||!reading.capture(state.visible,id,workspace.scroller,node))return;
-  readOrder=null;
 }
 
 
@@ -292,11 +290,12 @@ const currentStation = () => {
 async function refreshSelectedStatus() {
   const station = currentStation();
   if (!liveStatus.enabled || !station || station.summaryOnly || !$('stationDialog').open || document.hidden) return;
+  const revision=state.detailEpoch;
   const task = liveStatus.refresh(station);
   renderDetails(currentStation());
   await task;
   // A late reply may update its cache, but must not reopen a closed/new panel.
-  if (state.selectedId !== station.id || !$('stationDialog').open) return;
+  if (revision!==state.detailEpoch || document.hidden || state.selectedId !== station.id || !$('stationDialog').open) return;
   render();
   const current = currentStation();
   if (current && !current.summaryOnly) renderDetails(current);
@@ -370,16 +369,21 @@ function emptyHTML() {
   return `<div class="empty-state"><div class="empty-icon">${icon(state.filters.favorites ? 'bookmark' : 'search')}</div><h3>${state.filters.available && !nearbyButton.hidden ? '아직 확인된 충전 대기가 없습니다' : state.filters.favorites ? '이 지역에 저장한 충전소가 없습니다' : '조건에 맞는 충전소가 없습니다'}</h3><p>${state.filters.available ? '충전 대기는 최근 확인된 충전기에만 표시됩니다. 조건을 조정하거나 다른 지역을 확인해 보세요.' : '검색어와 지역, 커넥터 조건을 조정해 보세요.'}</p><button class="button" data-action="reset">검색 조건 초기화</button></div>`;
 }
 
+const comparisonSummary=s=>state.summaries.get(s.id)??summarizeStation(s,stationRegion(s),state.filters,Date.now(),threshold());
 const comparison=mountStationComparison({
   list:$('listContent'),detail:$('stationDialog'),key:favoriteKey,rows:allStations,select:selectStation,toast,
   fields:[['주소',s=>s.address],['운영사',s=>s.operatorName],
-    ['충전기',s=>s.chargers?.length?s.chargers.length+'기':null],
+    ['조건 일치 / 전체',s=>{
+      const info=comparisonSummary(s);
+      return info.total?info.matching+' / '+info.total+'기':null;
+    }],
     ['충전 대기',s=>{
-      const info=summarizeStation(s,stationRegion(s),undefined,Date.now(),threshold());
+      const info=comparisonSummary(s);
+      if(!info.matching)return '조건 일치 없음';
       return info.unknown&&!info.available?'상태 확인 필요':info.available+'기';
     }],
-    ['커넥터',s=>[...new Set((s.chargers||[]).map(c=>typeInfo(c.type).name))].join(' · ')],
-    ['최대 출력',s=>{const v=summarizeStation(s,stationRegion(s)).maxPower;return v?v+' kW':null}],
+    ['전체 커넥터',s=>[...new Set((s.chargers||[]).map(c=>typeInfo(c.type).name))].join(' · ')],
+    ['최대 출력',s=>{const v=comparisonSummary(s).maxPower;return v?v+' kW':null}],
     ['이용 제한',s=>s.restricted==null?null:s.restricted?'있음':'없음']]
 });
 
@@ -499,10 +503,8 @@ function render() {
   // SDK marker membership and priority must not depend on list order.
   const mapRows=state.visible.slice().sort((a,b)=>compareStations(a,b,DEFAULT_FILTERS.sort,state.summaries,state.center,distances));
   state.visible.sort((a,b) => compareStations(a,b,state.filters.sort,state.summaries,state.center,distances));
-  // Detail-only status refreshes may change availability. Keep live data and membership,
-  // but do not jump to a different place in the list until the next full refresh.
-  if(reading.active)state.visible=reading.order(state.visible);
-  else if(readOrder)state.visible.sort((a,b)=>(readOrder.get(a.id)??Infinity)-(readOrder.get(b.id)??Infinity));
+  // Update membership and metrics immediately, but do not move a card while reading it.
+  state.visible=reading.order(state.visible);
   $('resultCount').textContent = state.manifest ? state.visible.length.toLocaleString('ko-KR') : '—';
   $('scopeLabel').textContent = scopeLabel();
   const shown = state.visible.slice(0, state.listLimit);
@@ -684,7 +686,6 @@ async function loadNationwide() {
 let refreshing = false;
 async function refresh() {
   if (state.loading || refreshing) return;
-  if(!reading.active)releaseReading();
   refreshing = true;
   state.loading = true;
   state.error = '';
@@ -859,9 +860,8 @@ function closeDetails(keepSelection = false) {
   syncAds();
   document.body.append($('toast'));
   if(reading.active){
-    readOrder=new Map(state.visible.map((s,i)=>[s.id,i]));
     listScrollSelection?.suppress();
-    reading.restore(workspace.scroller,findCard);
+    reading.restore(workspace.scroller,findCard,{retain:true,focus:card=>card.querySelector('.station-name')});
   }
   if (keepSelection) return;
   state.selectedId = null;
@@ -1101,7 +1101,7 @@ function submitSearch({query,region,district}){
   }
 }
 function bindEvents() {
-  listScrollSelection = bindListScrollSelection(workspace.scroller,null,{onIntent:()=>{selectionOrigin='scroll';cancelSelectedListReveal();},onUserScroll:()=>{bottomAd.setReading(true);}});
+  listScrollSelection = bindListScrollSelection(workspace.scroller,null,{onIntent:()=>{selectionOrigin='scroll';cancelSelectedListReveal();},onUserScroll:()=>{releaseReading();bottomAd.setReading(true);}});
   $('searchForm').addEventListener('submit', event => { event.preventDefault(); clearTimeout(inputTimer);inputTimer=null; changeFilters({ query: $('searchInput').value }); });
   $('searchInput').addEventListener('input', event => {
     const query = event.target.value;
@@ -1251,6 +1251,9 @@ const care={
 };
 $('listContent').addEventListener('comparisonchange',()=>render());
 workspace=mountWorkspace({
+  onListReady:port=>{
+    if(reading.retained&&!$('stationDialog').open)reading.reapply(port,findCard);
+  },
   care,
   extraMenu:[{label:'출력·상태 범례',icon:'info',run:()=>{
     legends.open=true;
@@ -1283,7 +1286,8 @@ workspace=mountWorkspace({
       map?.toggleMapType?.();
       api.root.querySelector('[data-action=layers]').setAttribute('aria-pressed',String(map?.getMapType?.()==='satellite'));
     }},
-  refresh:()=>refresh(),modeChanged:()=>{
+  refresh:()=>refresh(),modeChanged:mode=>{
+    if(mode==='map')releaseReading();
     syncAds();
     if (selectionOrigin==='scroll' && state.selectedId) requestAnimationFrame(()=>{
       if(workspace.ui.root.dataset.mode!=='map'||workspace.ui.root.dataset.sheet!=='focus')return;

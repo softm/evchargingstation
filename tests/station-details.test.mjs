@@ -155,3 +155,11 @@ test('GS ChargeV standard is distinct from station quotes, promotions and other 
   assert.doesNotMatch(tariffGuideHTML(catalog,{...station,operatorName:'GS칼텍스'}),/470|chargev-standard/);
   assert.equal(tariffGuideHTML(catalog,station,{demo:true}),'');
 });
+
+test('filtered power never uses the largest excluded connector',()=>{
+ const station={chargers:[charger('3',{type:'04',outputKw:100}),charger('2',{id:'02',type:'02',outputKw:7,observedAt:null})]};
+ const html=statusSummaryHTML(station,{},{now,filters:{connector:'ac'}});
+ assert.match(html,/조건 일치 최대 출력 7 kW/);assert.doesNotMatch(html,/최대 출력 100 kW/);
+ assert.match(html,/현재 충전 상태를 확인할 수 없어요/);
+ assert.match(statusSummaryHTML(station,{},{now}),/전체 최대 출력 100 kW/);
+});
