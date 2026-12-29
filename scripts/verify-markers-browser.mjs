@@ -61,6 +61,11 @@ try {
        return points.sort((a,b)=>a.d-b.d)[0]?.id;
       })).jsonValue();
       assert.ok(target);await page.locator(`.ev-map-pin[data-station-id=${JSON.stringify(target)}]`).click();
+   const picker=page.locator('dialog[data-hn-picker][open]');
+   if(await picker.count()){
+     const option=picker.locator('section button').filter({has:page.getByText(target,{exact:false})});
+     await option.click();
+   }
    await page.locator('#stationDialog[open]').waitFor();
    assert.equal(await page.locator('.ev-map-pin.is-selected').getAttribute('data-station-id'),target);
    assert.equal(await page.locator('.station-card.selected').getAttribute('data-station-id'),target);

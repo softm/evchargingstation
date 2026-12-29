@@ -1,3 +1,5 @@
+// softm/hannun-map-web 0.4.61 @ 545fb80fd24ac54a7698a2135a8e769a04dae7b0 src/marker-picker.mjs
+import {createMarkerPicker} from './marker-picker-d0ece59a72.mjs';
 import {gridCluster} from '../vendor/hannun-map/markers.mjs';
 import {createViewportResearch} from '../vendor/hannun-map/controller.mjs';
 /** SOFTM-EV-MAP START 날짜:20261019 : 돌봄한눈의 선택 위치 보존과 배치 계산을 두 실제 지도 제공자에 공통 적용 */
@@ -553,10 +555,20 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     clearTimeout(drawTimer);
   }
 
+  const picker = createMarkerPicker(canvas, {
+    keyOf: pin => pin.dataset.stationId,
+    choices(id) {
+      const station = rows.find(row => String(row.id) === id);
+      if (!station || !markers.has(id)) return [];
+      return [{ id, name: station.name, detail: [station.address, id].filter(Boolean).join(' · ') }];
+    },
+    select: onSelect
+  });
+
   function select(id) {
     if (destroyed) return;
     selectedAt = Date.now();
-    onSelect(id);
+    if (!picker.open(id)) onSelect(id);
   }
 
   function draw() {
@@ -725,6 +737,7 @@ export async function createMap({ container, config = {}, onSelect = () => {}, o
     },
     destroy() {
       destroyed = true;
+      picker.close();
       areaSearch.cancel();
       clearTimeout(drawTimer);
       cancelAnimationFrame(labelFrame);
