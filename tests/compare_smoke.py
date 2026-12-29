@@ -22,6 +22,31 @@ with sync_playwright() as playwright:
         page.goto(origin + "?demo=1")
         add = page.locator(".station-card [data-station-compare]")
         add.first.wait_for(state="attached")
+        # At every scale, changing rank or selection must not move the geographic point.
+        page.wait_for_selector('#ev-map-adapter-styles',state='attached')
+        delta=page.evaluate('''async()=>{
+          const {markerHtml}=await import('./js/map.js');
+          const host=document.createElement('div');
+          host.className='ev-map-host';host.style.cssText='width:300px;height:200px;position:fixed;left:0;top:0;pointer-events:none;visibility:hidden';
+          document.body.append(host);
+          let error=0;
+          try {
+            for(const scale of ['dot','pin','name','detail'])for(const variant of ['normal','rank','selected','both']){
+              const ranked=variant==='rank'||variant==='both', selected=variant==='selected'||variant==='both';
+              host.dataset.markerScale=scale;
+              host.innerHTML=markerHtml({station:{name:'검증'},id:'demo',rank:ranked?1:null,topRank:ranked?1:null,selected,available:1,total:2,count:'12,500',tone:'available',label:'정보'});
+              const pin=host.querySelector('.ev-map-pin'),box=host.firstElementChild.getBoundingClientRect();
+              for (const t of [0,240,680]) {
+                for(const a of host.getAnimations({subtree:true})){a.pause();a.currentTime=t}
+                const r=pin.getBoundingClientRect(),dot=scale==='dot'&&variant==='normal';
+                error=Math.max(error,Math.abs(r.x+r.width/2-(box.x+box.width/2)),Math.abs((dot?r.y+r.height/2:r.bottom+6)-box.bottom));
+              }
+            }
+            return error;
+          }finally{host.remove()}
+        }''')
+        assert delta<=1,delta
+        print('marker anchor',width,delta,flush=True)
         expect(page.locator('.service-ui[data-profile=hannun] .hn-canvas #map')).to_have_count(1)
         expect(page.locator('.service-ui .hn-row').first).to_be_attached()
         expect(page.locator('.hn-hud [data-action=fit]')).to_be_visible()

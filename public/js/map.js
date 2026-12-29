@@ -329,14 +329,14 @@ function installStyles() {
     .ev-map-pin-count{position:relative;z-index:1;font-size:12px}
     .ev-map-pin-count strong{font-size:15px}.ev-map-pin-count small{font-size:11px}
     .ev-map-pin.is-selected{outline:3px solid #164937;outline-offset:2px;box-shadow:0 0 0 7px #ffffffc9,0 5px 16px #163f3040}
-    .ev-map-pin.is-ranked{min-width:56px;animation:ev-rank-bounce 1.45s ease-in-out infinite;transform-origin:50% 100%}
+    .ev-map-pin.is-ranked{min-width:56px}.ev-map-pin-rank{animation:ev-rank-bounce 1.45s ease-in-out infinite;transform-origin:50% 100%}
     .ev-map-pin-rank,.ev-pin-lock{position:absolute;top:-15px;display:grid;place-items:center;height:18px;border:2px solid white;border-radius:20px;box-shadow:0 1px 3px #13253450;box-sizing:content-box}
     .ev-map-pin-rank{left:-10px;background:#ffd35c;color:#342506;font:800 11px/1 system-ui;padding:0 4px}
     .ev-pin-lock{right:-9px;width:18px;background:#243244;color:white}
     .ev-pin-lock svg{width:13px;height:13px}
     .ev-pin-speed{display:none}
     .ev-map-host[data-marker-scale="detail"] .ev-pin-speed{display:block;border-left:1px solid #ffffff85;padding-left:4px;font-size:10px}
-    @keyframes ev-rank-bounce{0%,100%{transform:translateX(-50%) translateY(0) scale(1)}18%{transform:translateX(-50%) translateY(-9px) scale(1.08,.94)}34%{transform:translateX(-50%) translateY(0) scale(.97,1.04)}50%{transform:translateX(-50%) translateY(-4px) scale(1.03,.98)}66%{transform:translateX(-50%) translateY(0) scale(1)}}
+    @keyframes ev-rank-bounce{0%,66%,100%{transform:translateY(0)}18%{transform:translateY(-5px) scale(1.08)}34%{transform:translateY(0)}50%{transform:translateY(-2px)}}
     .ev-map-pin-label{position:absolute;left:50%;bottom:calc(100% + 15px);transform:translateX(-50%);width:max-content;max-width:220px;padding:5px 8px;overflow:hidden;text-overflow:ellipsis;border:1px solid #dce7e1;border-radius:8px;background:#fffffff5;color:#1b3b2c;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px #153e2814;pointer-events:auto;cursor:pointer;text-align:left}
     .ev-map-label-title{display:block;overflow:hidden;text-overflow:ellipsis}.ev-map-label-context,.ev-map-label-detail{display:none;white-space:normal;font-size:11px;line-height:1.5;font-weight:500}
     .ev-map-pin-label[data-label-level="1"] .ev-map-label-context,.ev-map-pin-label[data-label-level="2"] .ev-map-label-context{display:block;margin-top:4px;color:#346255}
@@ -357,7 +357,7 @@ function installStyles() {
     .ev-map-failure{position:absolute;inset:0;display:grid;place-content:center;gap:10px;padding:24px;text-align:center;color:#324c40;font:500 14px/1.6 system-ui;background:#f2f6f3}
     .ev-map-host .leaflet-control-attribution{max-width:100%;font-size:10px}.ev-map-host .leaflet-control-scale-line{font-size:10px}
     @media(max-width:760px){.ev-map-host{--ev-map-controls-top:64px}.ev-map-pin-label:not([data-label-level="0"]){max-width:200px}}
-    @media(prefers-reduced-motion:reduce){.ev-map-host *{scroll-behavior:auto!important}.ev-map-pin.is-ranked{animation:none!important}}
+    @media(prefers-reduced-motion:reduce){.ev-map-host *{scroll-behavior:auto!important}.ev-map-pin-rank{animation:none!important}}
   `;
   document.head.append(style);
 }
