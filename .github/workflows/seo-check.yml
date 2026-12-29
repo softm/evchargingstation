@@ -1,0 +1,24 @@
+name: SEO publishing regression
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check out pinned SEO validator
+        uses: actions/checkout@v4
+        with:
+          repository: softm/hannun-seo-geo
+          ref: ad9be2897676582795e17fee5d1a9654a707e672
+          path: .seo-geo
+          persist-credentials: false
+      - run: npm run check
+      - run: npm test
+      - run: npm run build

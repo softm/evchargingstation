@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib';
 import {isOpen24} from '../public/js/domain.js';
 const base='https://ev.softm.net/';
 const source='https://www.data.go.kr/data/15076352/openapi.do';
-import {createSite,esc,link,groupRegions} from '../packages/hannun-seo-geo/index.mjs';
+import {createSite,esc,link,groupRegions} from './seo-library.mjs';
 const faq=[
 ['충전 대기라면 바로 충전할 수 있나요?','충전 대기는 마지막으로 확인한 충전기 상태입니다. 예약이나 도착 시 이용을 보장하지 않습니다. 상세 화면에서 마지막 확인 시각과 이용 제한을 함께 확인하세요.'],
 ['급속 충전소는 어떻게 찾나요?','지도에서 충전 출력을 50 kW 이상으로 설정하고 내 차에 맞는 커넥터를 선택하세요. 두 조건을 같은 충전기가 만족해야 합니다. 실제 충전 속도는 차량과 배터리 상태에 따라 달라집니다.'],
@@ -67,6 +67,7 @@ export async function buildSeo(out,manifest){
   intro:`<p class="cta">${link('/region/',root[1])}</p>`,entries:faq
  });
  const {count,shards}=await finish({
+  verifyPages:true,
   summary:'한국환경공단 공공데이터를 이용해 국내 전기차 충전소와 충전기 정보를 제공하는 민간 서비스입니다.',
   links:[['','충전소 지도'],['region/',root[1]],['guide/','충전기 선택, 이용 제한과 요금 안내'],
     ['data-status.html','수집 현황과 확인 시각'],[source,'한국환경공단 원자료']],

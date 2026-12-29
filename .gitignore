@@ -14,3 +14,5 @@ public/data/state.json
 public/data/collection-attempt.json
 public/data/raw/
 .openai/
+
+.seo-geo/
