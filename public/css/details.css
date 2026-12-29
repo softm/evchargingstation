@@ -76,5 +76,11 @@
 .chargev-standard small{font-size:12px;color:#53695d;display:block;font-weight:400;line-height:1.6}
 .chargev-standard .has-output{background:#eefaf4;color:#066044;font-weight:700}
 .chargev-standard .official-fee{display:block;padding-block:8px}
-.charger-detail .charger-standard{font-size:13px;line-height:1.55;color:#52675d;margin:5px 0;overflow-wrap:anywhere}
 .charger-detail .charger-prices dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.charger-detail .price-basis{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;color:#475c54;font-size:13px}
+.charger-detail .price-badge{font-weight:700;overflow-wrap:anywhere}
+.charger-detail .price-badge[data-hn-badge="success"]{background:#dbf6e9;color:#066446}
+.charger-detail .price-badge[data-hn-badge="info"]{background:#e7f0ff;color:#164991}
+.charger-detail .price-badge[data-hn-badge="caution"]{background:#fff0cf;color:#814400}
+.charger-detail .price-badge[data-hn-badge="neutral"]{background:#eef1f4;color:#445468}
+.charger-detail .charger-prices{grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr))}

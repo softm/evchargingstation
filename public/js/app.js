@@ -1005,7 +1005,7 @@ function stationUrl(station) {
   if(station)url.searchParams.set('station',station.id);
   else {
     workspace?.writeView(url.searchParams);
-    if(map?.getMapType?.()==='satellite')url.searchParams.set('mapType','satellite');
+    if(map?.getMapType?.()==='satellite'||(!map&&sharedView&&params.get('mapType')==='satellite'))url.searchParams.set('mapType','satellite');
   }
   url.searchParams.set('region',station?.regionCode||state.region);
   if(!station && usesViewport(state.region,userArea))writeSearchArea(url.searchParams,appliedBounds);
@@ -1020,8 +1020,9 @@ function stationUrl(station) {
   if (state.filters.unrestricted) url.searchParams.set('public', '1');
   if (state.filters.freeParking) url.searchParams.set('parking', '1');
   if (state.filters.sort !== 'available') url.searchParams.set('sort', state.filters.sort);
-  const center = map?.getCenter() || station;
-  if (hasCoordinates(center)) { url.searchParams.set('lat', center.lat.toFixed(6)); url.searchParams.set('lng', center.lng.toFixed(6)); url.searchParams.set('z', String(map?.getZoom?.() || center.zoom || 16)); }
+  // The list can be shared while the SDK is still loading or unavailable.
+  const center = map?.getCenter() || station || state.center;
+  if (hasCoordinates(center)) { url.searchParams.set('lat', center.lat.toFixed(6)); url.searchParams.set('lng', center.lng.toFixed(6)); url.searchParams.set('z', String(map?.getZoom?.() || center.zoom || (station ? 16 : sharedView?.zoom || DEFAULT_BROWSE_ZOOM))); }
   return url;
 }
 async function shareStation(station){

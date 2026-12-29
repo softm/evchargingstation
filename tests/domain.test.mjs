@@ -101,3 +101,8 @@ test('map status color categories honor verified time and restricted use', () =>
   assert.equal(summarizeStation(station({status:'2',observedAt:'2026-10-19T13:00:00Z'}), {}, {}, now).tone, 'unknown');
   assert.equal(summarizeStation({ ...station({status:'2'}), restricted: true }, {}, {}, now).tone, 'restricted');
 });
+
+test('a missing map center does not break distance calculations before SDK startup', () => {
+  assert.equal(distanceKm(null,{lat:37.5,lng:127}),Infinity);
+  assert.equal(distanceKm({lat:37.5,lng:127},undefined),Infinity);
+});
