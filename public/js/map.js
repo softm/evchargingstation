@@ -240,7 +240,7 @@ export function markerHtml(model) {
   const description = `${rank ? `${rank}위. ` : ''}${model.station.name || '이름 미제공 충전소'}. ${stateText}. ${model.label}. 총 ${model.count}`;
   const rankClass = rank ? ` is-ranked ev-map-pin--rank-${rank}` : '';
   const rankBadge = rank ? `<span class="ev-map-pin-rank" aria-hidden="true">${rank}위</span>` : '';
-  return `<div class="ev-map-marker${rank ? ' ev-map-marker--ranked' : ''}"><button type="button" class="ev-map-pin ev-map-pin--${model.tone}${rankClass}${model.selected ? ' is-selected' : ''}" data-station-id="${escapeHtml(model.id)}" aria-label="${escapeHtml(description)}" aria-pressed="${model.selected}" title="${escapeHtml(description)}">${rankBadge}${lock}${pinIcon(path)}<span class="ev-map-pin-count" aria-hidden="true">${value}</span>${speed}<span class="ev-map-pin-label" data-label-level="0" aria-hidden="true" hidden><span class="ev-map-label-title">${escapeHtml(model.station.name || '이름 미제공 충전소')}</span><span class="ev-map-label-context">${escapeHtml(model.label)}</span><span class="ev-map-label-detail">${escapeHtml(model.facts || '')}</span></span></button></div>`;
+  return `<div class="ev-map-marker${rank ? ' ev-map-marker--ranked' : ''}"><button type="button" class="ev-map-pin ev-map-pin--${model.tone}${rankClass}${model.selected ? ' is-selected' : ''}"${rank ? ' data-hn-rank="'+rank+'"' : ''} data-station-id="${escapeHtml(model.id)}" aria-label="${escapeHtml(description)}" aria-pressed="${model.selected}" title="${escapeHtml(description)}">${rank ? '<span class="hn-rank-face">' : ''}${rankBadge}${lock}${pinIcon(path)}<span class="ev-map-pin-count" aria-hidden="true">${value}</span>${speed}${rank ? '</span>' : ''}<span class="ev-map-pin-label" data-label-level="0" aria-hidden="true" hidden><span class="ev-map-label-title">${escapeHtml(model.station.name || '이름 미제공 충전소')}</span><span class="ev-map-label-context">${escapeHtml(model.label)}</span><span class="ev-map-label-detail">${escapeHtml(model.facts || '')}</span></span></button></div>`;
 }
 
 function mapError(code, message, recoverable = true) {
@@ -329,14 +329,15 @@ function installStyles() {
     .ev-map-pin-count{position:relative;z-index:1;font-size:12px}
     .ev-map-pin-count strong{font-size:15px}.ev-map-pin-count small{font-size:11px}
     .ev-map-pin.is-selected{outline:3px solid #164937;outline-offset:2px;box-shadow:0 0 0 7px #ffffffc9,0 5px 16px #163f3040}
-    .ev-map-pin.is-ranked{min-width:56px}.ev-map-pin-rank{animation:ev-rank-bounce 1.45s ease-in-out infinite;transform-origin:50% 100%}
+    .ev-map-pin.is-ranked{min-width:56px}
     .ev-map-pin-rank,.ev-pin-lock{position:absolute;top:-15px;display:grid;place-items:center;height:18px;border:2px solid white;border-radius:20px;box-shadow:0 1px 3px #13253450;box-sizing:content-box}
     .ev-map-pin-rank{left:-10px;background:#ffd35c;color:#342506;font:800 11px/1 system-ui;padding:0 4px}
     .ev-pin-lock{right:-9px;width:18px;background:#243244;color:white}
     .ev-pin-lock svg{width:13px;height:13px}
     .ev-pin-speed{display:none}
     .ev-map-host[data-marker-scale="detail"] .ev-pin-speed{display:block;border-left:1px solid #ffffff85;padding-left:4px;font-size:10px}
-    @keyframes ev-rank-bounce{0%,66%,100%{transform:translateY(0)}18%{transform:translateY(-5px) scale(1.08)}34%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+    .ev-map-pin[data-hn-rank]{padding:0}
+    .ev-map-pin > .hn-rank-face{position:relative;display:flex;align-items:center;justify-content:center;gap:inherit;min-width:100%;height:100%;box-sizing:border-box;padding:4px 7px;background:inherit;border-radius:inherit;z-index:1}
     .ev-map-pin-label{position:absolute;left:50%;bottom:calc(100% + 15px);transform:translateX(-50%);width:max-content;max-width:220px;padding:5px 8px;overflow:hidden;text-overflow:ellipsis;border:1px solid #dce7e1;border-radius:8px;background:#fffffff5;color:#1b3b2c;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 2px 8px #153e2814;pointer-events:auto;cursor:pointer;text-align:left}
     .ev-map-label-title{display:block;overflow:hidden;text-overflow:ellipsis}.ev-map-label-context,.ev-map-label-detail{display:none;white-space:normal;font-size:11px;line-height:1.5;font-weight:500}
     .ev-map-pin-label[data-label-level="1"] .ev-map-label-context,.ev-map-pin-label[data-label-level="2"] .ev-map-label-context{display:block;margin-top:4px;color:#346255}
