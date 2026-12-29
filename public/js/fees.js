@@ -1,12 +1,16 @@
+import {tariffFor} from './tariff-book.js';
+export {chargeV as CHARGEV_STANDARD} from './tariff-book.js';
 /** Published tariff guidance, not a quote of a final checkout amount. */
 export function chargerFee(catalog, station, charger, membership = 'member') {
   if (!catalog || !Array.isArray(catalog.operators) || !station?.operatorId || !charger) return null;
   if (!['member', 'nonmember'].includes(membership)) return null;
-  const operator = catalog.operators.find(item => item.operatorId === String(station.operatorId).toUpperCase());
+  const operators = catalog.operators.filter(item => item?.operatorId === String(station.operatorId).toUpperCase());
+  if (operators.length !== 1 || !Array.isArray(operators[0].rates)) return null;
+  const operator = operators[0];
   const kw = Number(charger.outputKw);
   if (!operator || !Number.isFinite(kw) || kw <= 0) return null;
   const rates = (operator.rates || []).filter(rate => {
-    if (rate.membership !== membership || !Number.isFinite(rate.minPrice) || !Number.isFinite(rate.maxPrice)) return false;
+    if (rate?.membership !== membership || !isPrice(rate.minPrice) || !isPrice(rate.maxPrice) || rate.maxPrice < rate.minPrice) return false;
     if (rate.minKw !== undefined && rate.minKw !== null) {
       return kw >= rate.minKw && (rate.maxKwExclusive === null || rate.maxKwExclusive === undefined || kw < rate.maxKwExclusive);
     }
@@ -68,13 +72,6 @@ export function facilityDetailName(station) {
   return FACILITY_DETAILS[code] || `상세 코드 ${code}`;
 }
 
-// Public operator schedule, independent of the KECO inventory and of site-specific prices.
-export const CHARGEV_STANDARD = Object.freeze({
-  member:Object.freeze({outlet:259,slow:295,medium:307,fast50:325,fast100:345,ultra:345}),
-  nonmember:470,
-  source:'https://www.gschargev.co.kr/pricing.html',
-});
-
 export function isChargeV(station) {
   const name = String(station.operatorName || '').replace(/\s+|㈜|\(주\)/g,'').toUpperCase();
   return name === 'GS차지비' || name === '지에스차지비';
@@ -122,13 +119,80 @@ export function chargeVPrices(catalog, station, now = Date.now()) {
     // Only the operator's approved unit publication, never an operator average or a roaming quote.
     if (rate.basis !== 'operator_unit' || rate.reuseApproved !== true || rate.plan !== 'direct' ||
         rate.type !== c.type || rate.outputKw !== c.outputKw || rate.method !== c.method ||
-        rate.exception !== false || !unitSource(rate.source)) continue;
+        !unitSource(rate.source)) continue;
     if (!validTime(rate.validFrom) || !validTime(rate.validUntil) || !validTime(rate.checkedAt) ||
         !(Date.parse(rate.checkedAt) <= now && Date.parse(rate.validFrom) <= now && now < Date.parse(rate.validUntil))) continue;
-    const validPrice = n => Number.isFinite(n) && n > 0;
-    const member = validPrice(rate.member) ? rate.member : null;
-    const nonmember = validPrice(rate.nonmember) ? rate.nonmember : null;
+    if (rate.exception === true) item.exception = true;
+    if (rate.exception !== false) continue;
+    const member = isPrice(rate.member) ? rate.member : null;
+    const nonmember = isPrice(rate.nonmember) ? rate.nonmember : null;
     if (member !== null || nonmember !== null) item.applied = {member, nonmember, source:rate.source, checkedAt:rate.checkedAt};
   }
   return result;
+}
+
+// Unit verification and operator schedules have independent trust boundaries.
+// One result per physical charger. A guest amount never fills a member gap.
+const unknown = reason => ({badge:'미확인',reason});
+const separate = reason => ({badge:'별도',reason});
+const formatDay = time => new Date(time + 9 * 3600000).toISOString().slice(0,10);
+function isPrice(n) { return Number.isFinite(n) && n > 0; }
+const idOK = id => typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id);
+
+function standardQuote(book,station,charger,catalog,day) {
+  const {operatorId:id,regionCode,facilityKind,facilityDetailCode} = station;
+  const {type,method,outputKw:kw} = charger;
+  if (book.use === 'variable') return separate(book.note);
+  if (!['public_fact','public_schedule'].includes(book.use)) return unknown(book.use);
+  if ((book.from && day < book.from) || (book.until && day >= book.until)) return unknown('기간');
+  if (type === '11') return separate('버스 전용');
+  if (!isPrice(kw) || !['01','02','03','04','05','06','07','08','09','10'].includes(type)) return unknown('출력·타입');
+  if (method !== '단독' && !(book.flat && method === '동시')) return unknown('커넥터 출력');
+  if (!book.flat && (['03','05','06','10'].includes(type) ||
+      (type === '02' && kw >= 50) || (kw < 30 && !['02','07','08'].includes(type)))) return unknown('커넥터');
+  const highway = facilityKind === 'C0' || facilityDetailCode === 'C001' || /고속도로|휴게소/.test(station.name);
+  if (book.excludeHighway && highway) return separate('휴게소 요금');
+  if (id === 'PI' && (regionCode === '11' || /^서울/.test(station.address))) return unknown('서울시 지원 여부');
+  if (id === 'PI' && (!regionCode || kw <= 3)) return unknown('지원·과금형 확인');
+  if (id === 'LU' && kw >= 50 && (facilityDetailCode === 'H001' || /아파트/.test(station.name))) return separate('아파트 급속 행사 확인');
+  if (id === 'SF' && type !== '02') return unknown('AC 단자 확인');
+  if (id === 'ER' && kw === 7) return separate('단지별 요금');
+  if (id === 'HY' && /해피차저/.test(station.name)) return separate('제휴 요금');
+  if (id === 'ME') {
+    if (catalog?.unit !== 'kWh' || catalog.currency !== 'KRW' || catalog.mode !== 'public_reference') return unknown('공공요금 출처');
+    const quote = chargerFee(catalog,station,charger);
+    if (quote?.basis !== 'official_tier' || !isPrice(quote.min) || quote.min !== quote.max) return unknown('공공요금');
+    return {badge:'표준',member:quote.min,nonmember:null};
+  }
+  const bands = book.bands.filter(([lo,hi]) => lo === hi ? kw === lo : kw >= lo && kw < hi);
+  if (bands.length !== 1) return unknown('구간');
+  const [,,member,nonmember] = bands[0];
+  if (![member,nonmember].some(isPrice)) return unknown('단가');
+  return {badge:'표준',member:isPrice(member)?member:null,nonmember:isPrice(nonmember)?nonmember:null};
+}
+
+export function stationPrices(catalog,station,{now=Date.now(),demo=false}={}) {
+  const chargers = station.chargers || [];
+  const book = tariffFor(station);
+  const skip = reason => chargers.map(()=>unknown(reason));
+  if (demo || station.summaryOnly || !idOK(station.id) || !Number.isFinite(now)) return skip('설비');
+  if (!book || (station.id === 'PI313875' && station.operatorId !== 'PI')) return skip('사업자');
+  const day = formatDay(now);
+  const verified = chargeVPrices(catalog,station,now);
+  const seen = new Set(), duplicates = new Set();
+  for (const c of chargers) {
+    if (seen.has(c.id)) duplicates.add(c.id);
+    seen.add(c.id);
+  }
+  const special = /별도\s*(?:계약|단가|요금)|(?:회원|계약|입주민|특별)\s*(?:단가|요금)|충전\s*(?:무료|할인)|무료\s*충전|프로모션|서울시\s*지원사업|충전\s*요금\s*[:：]?\s*\d/.test([station.note,station.restrictionReason,station.name].join(' '));
+  return chargers.map(c=>{
+    if (!idOK(c.id) || duplicates.has(c.id)) return unknown('중복·ID');
+    const item = verified.get(c.id);
+    if (station.id === 'PI313875' && !item) return unknown('범계 설비 불일치');
+    if (special || item?.exception) return separate('현장 요금 확인');
+    if (item?.applied) return {badge:'적용',...item.applied};
+    const price = standardQuote(book,station,c,catalog,day);
+    if (item?.locationMismatch) price.locationMismatch = true;
+    return price;
+  });
 }

@@ -297,8 +297,14 @@ with sync_playwright() as playwright:
         expect(cards).to_have_count(60)
         page.locator('.hn-segment [data-mode=list]').click()
         target=page.locator('[data-station-id="CV002057"].station-card')
-        target.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
-        page.wait_for_timeout(450)
+        # Let the list-mode layout finish restoring its initial scroll. Only
+        # prepare the baseline here. Never reposition after opening the detail.
+        page.evaluate("document.fonts.ready")
+        for _ in range(3):
+            target.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+            page.wait_for_timeout(450)
+            if target.evaluate("e=>e.closest('.hn-list').scrollTop > 0"):
+                break
         def measurement():
             return cards.evaluate_all("""rows=>[rows.map(r=>r.dataset.stationId),
                 rows[9].closest('.hn-list').scrollTop,rows[9].getBoundingClientRect().top]""")
