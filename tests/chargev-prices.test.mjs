@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chargeVPrices} from '../public/js/fees.js';
+import {chargeVPrices,stationPrices} from '../public/js/fees.js';
 import {chargerRowsHTML,tariffGuideHTML} from '../public/js/station-details.js';
 
 const now = Date.parse('2026-12-29T01:00:00Z');
@@ -25,11 +25,11 @@ const resolve = (s=station,data=catalog(rate),time=now)=>chargeVPrices(data,s,ti
 test('KECO IDs preserve zeroes and are independent of portal display order and live status',()=>{
   const s={...station,chargers:station.chargers.slice().reverse()};
   const rows=chargerRowsHTML(s,{},catalog(),{now});
-  assert.equal((rows.match(/표준요금 · 회원 295원/g)||[]).length,8);
-  assert.equal((rows.match(/표준요금 · 회원 325원/g)||[]).length,1);
-  assert.equal((rows.match(/적용가 미확인/g)||[]).length,9);
+  assert.equal((rows.match(/295원\/kWh/g)||[]).length,8);
+  assert.equal((rows.match(/325원\/kWh/g)||[]).length,1);
+  assert.equal((rows.match(/>표준<\/span>/g)||[]).length,9);
   assert.match(rows,/09번 충전기[\s\S]*?DC콤보[\s\S]*?설치 위치 재확인/);
-  assert.doesNotMatch(rows,/charger-prices/);
+  assert.doesNotMatch(rows,/적용가 미확인|>적용</);
   assert.equal(resolve(s).member,281.5);
   assert.equal(chargeVPrices(catalog(rate),s,now).get('02').applied,null);
   const dc={...rate,chargerId:'09',type:'04',outputKw:50};
@@ -65,9 +65,19 @@ test('standard, unapproved, ambiguous, out-of-term and exception records cannot 
 test('missing membership stays unknown beside standard rates, and demo never gets an applied quote',()=>{
   const data=catalog({...rate,nonmember:0});
   const html=chargerRowsHTML(station,{},data,{now});
-  assert.equal((html.match(/class="charger-prices"/g)||[]).length,1);
+  assert.equal((html.match(/>적용<\/span>/g)||[]).length,1);
   assert.match(html,/회원<\/dt><dd>281.5원\/kWh/);
-  assert.match(html,/비회원<\/dt><dd>미확인/);
+  assert.match(html,/비회원<\/dt><dd><span class="price-unknown">미확인/);
   assert.match(tariffGuideHTML(data,station,{now}),/적용가 확인 · 회원 1기 · 비회원 0기/);
   assert.doesNotMatch(chargerRowsHTML(station,{},data,{now,demo:true}),/charger-prices|표준요금|281.5원/);
+});
+
+test('a confirmed exception hides the generic quote only for that exact unit and validity window',()=>{
+  const rates=catalog({...rate,exception:true});
+  const results=stationPrices(rates,station,{now});
+  assert.equal(results[0].badge,'별도');
+  assert.equal(results[0].member,undefined);
+  assert.equal(results[1].badge,'표준');
+  assert.equal(stationPrices(rates,station,{now:Date.parse(rate.validUntil)})[0].badge,'표준');
+  assert.equal(stationPrices(catalog(rate),station,{now})[0].badge,'적용');
 });

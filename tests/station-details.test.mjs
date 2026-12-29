@@ -6,7 +6,7 @@ import {stationStatusCounts, floorLabel, stationFloors, chargerLocation, charger
 const now = Date.parse('2026-10-21T00:00:00Z');
 const observedAt = '2026-10-20T23:59:00Z';
 const catalog = JSON.parse(await readFile(new URL('../public/data/fees.json',import.meta.url),'utf8'));
-const charger = (status,extra={}) => ({id:'01',type:'04',outputKw:100,status,observedAt,...extra});
+const charger = (status,extra={}) => ({id:'01',type:'04',method:'단독',outputKw:100,status,observedAt,...extra});
 
 test('station overview partitions chargers once and never counts stale, reserved or undefined states as available',()=>{
   const station={chargers:['2','3','4','5','6','1','99'].map(status=>charger(status))};
@@ -85,14 +85,14 @@ test('a combined station position is not assigned to each charger; individual lo
 });
 
 test('member and nonmember prices are separate; public prices are never assigned to a private operator',()=>{
-  const html=chargerRowsHTML({operatorId:'ME',chargers:[charger('2')]},{},catalog,{now});
+  const html=chargerRowsHTML({id:'ME100001',operatorName:'기후부',operatorId:'ME',chargers:[charger('2')]},{},catalog,{now});
   assert.match(html,/348.4원\/kWh/);
   assert.match(html,/<dt>비회원<\/dt><dd><span class="price-unknown">미확인/);
-  assert.match(html,/공표 요금/);
+  assert.match(html,/>표준</);
   const privateHtml=chargerRowsHTML({operatorId:'NT',chargers:[charger('2')]},{},catalog,{now});
   assert.doesNotMatch(privateHtml,/348.4원/);
   assert.doesNotMatch(privateHtml,/charger-prices|price-unknown/);
-  const missingPower=chargerRowsHTML({operatorId:'ME',chargers:[charger('2',{outputKw:null})]},{},catalog,{now});
+  const missingPower=chargerRowsHTML({id:'ME100001',operatorName:'기후부',operatorId:'ME',chargers:[charger('2',{outputKw:null})]},{},catalog,{now});
   assert.doesNotMatch(missingPower,/348.4원/);
   assert.match(missingPower,/출력 미확인/);
   const guide=tariffGuideHTML(catalog,{operatorId:'NT',operatorName:'NICE인프라'});
@@ -109,16 +109,16 @@ test('member and nonmember prices are separate; public prices are never assigned
 });
 
 test('fee coverage counts only matching operator, power and membership and reports partial coverage honestly',()=>{
-  const station={operatorId:'ME',chargers:[charger('2'),charger('2',{id:'02',outputKw:null})]};
+  const station={id:'ME100001',operatorName:'기후부',operatorId:'ME',chargers:[charger('2'),charger('2',{id:'02',outputKw:null})]};
   assert.deepEqual(stationFeeCoverage(catalog,station),{total:2,member:1,nonmember:0});
   assert.deepEqual(stationFeeCoverage(catalog,{...station,operatorId:'NT'}),{total:2,member:0,nonmember:0});
   assert.deepEqual(stationFeeCoverage(catalog,station,{demo:true}),{total:2,member:0,nonmember:0});
   const guide=tariffGuideHTML(catalog,station);
   assert.match(guide,/충전기 2기 중 회원 요금 1기 · 비회원 요금 0기/);
-  assert.match(guide,/실시간 결제단가 미제공/);
+  assert.match(guide,/표준은 공표 요금/);
   assert.doesNotMatch(guide,/회원·비회원 요금 미확인/);
   const rows=chargerRowsHTML(station,{},catalog,{now});
-  assert.equal((rows.match(/요금 자료 미확인/g)||[]).length,1);
+  assert.equal((rows.match(/class="price-badge"[^>]*>미확인/g)||[]).length,1);
   assert.match(tariffGuideHTML(null,station),/회원·비회원 요금 미확인/);
 });
 
@@ -142,11 +142,12 @@ test('old charging reports and future start timestamps are not presented as an o
 });
 
 test('GS ChargeV standard is distinct from station quotes, promotions and other operators',()=>{
-  const station={operatorId:'ZZ',operatorName:'GS차지비',chargers:[charger('2',{outputKw:7}),charger('2',{outputKw:50})]};
+  const station={operatorId:'PI',operatorName:'GS차지비',chargers:[charger('2',{outputKw:7}),charger('2',{outputKw:50})]};
   const html=tariffGuideHTML(catalog,station);
   assert.match(html,/GS차지비 표준요금/);
+  assert.doesNotMatch(tariffGuideHTML(catalog,{...station,operatorId:'ZZ'}),/470|chargev-standard/);
   assert.match(html,/서울시 지원사업/);
-  assert.match(html,/충전기별 적용 요금 미확인/);
+  assert.match(html,/회원·비회원 요금 미확인/);
   assert.deepEqual([...html.matchAll(/<td>(\d+)<\/td><td>(\d+)<\/td>/g)].map(m=>m.slice(1).map(Number)),
     [259,295,307,325,345,345].map(member=>[member,470]));
   assert.equal((html.match(/class="has-output"/g)||[]).length,2);
