@@ -73,7 +73,18 @@ with sync_playwright() as playwright:
             page.locator('.service-filters>button:last-child').filter(has_text='조회').click()
             expect(page.locator('.hn-bottomnav button[aria-label="필터"]')).to_be_hidden()
             page.locator('.hn-care-shortcuts button').first.click()
-            expect(page.locator('.service-filters')).to_be_visible()
+            expect(page.locator('#filterDialog')).to_be_visible()
+            expect(page.locator('.service-filters')).to_be_hidden()
+            page.locator('#draftConnector').select_option('combo')
+            page.locator('#closeFilters').click()
+            expect(page.locator('#connectorSelect')).to_have_value('')
+            page.locator('.hn-care-shortcuts button').first.click()
+            page.locator('#draftConnector').select_option('combo')
+            page.locator('#viewFilterResults').click()
+            expect(page.locator('#connectorSelect')).to_have_value('combo')
+            page.locator('.hn-active-filters button[aria-label*="DC콤보"]:visible').first.click()
+            expect(page.locator('#connectorSelect')).to_have_value('')
+            page.locator('.hn-care-shortcuts button').first.click()
             page.keyboard.press('Escape')
             expect(page.locator('.hn-care-shortcuts')).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
@@ -237,6 +248,45 @@ with sync_playwright() as playwright:
         assert not errors, errors
         page.close()
         print("PASS", width,flush=True)
+    # Regression fixture only. A detail refresh promotes the tenth row to available.
+    for width in (390,1440):
+        page=browser.new_page(viewport={"width":width,"height":844},service_workers="block")
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
+        region=dict(code="11",name="서울특별시",path="fixture.json",stationCount=60)
+        rows=[dict(station,id="CV002057" if i==9 else f"FIX{i:03}",name=f"회귀 시험 {i:03}") for i in range(60)]
+        page.route("**/data/manifest.json*", lambda r:r.fulfill(json=dict(data,totalStations=60,regions=[region])))
+        page.route("**/data/fixture.json*",lambda r:r.fulfill(json=dict(data,regionCode="11",complete=True,stations=rows)))
+        replies=[]
+        def detail_status(route):
+            now=datetime.now(timezone.utc).isoformat()
+            replies.append(route.request.url)
+            route.fulfill(headers={"Access-Control-Allow-Origin":origin.rstrip("/")},json=dict(
+                schemaVersion=1,kind="station-status",stationId="CV002057",regionCode="11",
+                observedAt=now,complete=True,chargers=[dict(id="01",status="2",observedAt=now)]))
+        page.route("**/api/status?*",detail_status)
+        page.goto(origin+"?region=11")
+        cards=page.locator(".station-card")
+        expect(cards).to_have_count(60)
+        page.locator('.hn-segment [data-mode=list]').click()
+        target=page.locator('[data-station-id="CV002057"].station-card')
+        target.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+        page.wait_for_timeout(450)
+        def measurement():
+            return cards.evaluate_all("""rows=>[rows.map(r=>r.dataset.stationId),
+                rows[9].closest('.hn-list').scrollTop,rows[9].getBoundingClientRect().top]""")
+        before=measurement()
+        assert before[0][9]=="CV002057" and before[1]>0
+        target.locator('.hn-row').click()
+        expect(page.locator('.hn-detail[open]')).to_be_visible()
+        expect(target.locator('.availability')).to_contain_text('대기')
+        assert any("CV002057" in url for url in replies)
+        page.locator('.hn-detail .hn-close').click()
+        expect(page.locator('.hn-detail')).to_be_hidden()
+        page.wait_for_timeout(450)
+        after=measurement()
+        assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=1,(before,after)
+        page.close()
+        print("PASS detail status and list return",width,flush=True)
     # Verify the sheet transition with preview slots only. No ad SDK or live data.
     for width,expected in [(390,3),(320,0)]:
         sheet=browser.new_page(viewport={"width":width,"height":844},service_workers="block")
