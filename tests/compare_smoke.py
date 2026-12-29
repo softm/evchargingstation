@@ -36,7 +36,10 @@ with sync_playwright() as playwright:
               host.dataset.markerScale=scale;
               host.innerHTML=markerHtml({station:{name:'검증'},id:'demo',rank:ranked?1:null,topRank:ranked?1:null,selected,available:1,total:2,count:'12,500',tone:'available',label:'정보'});
               const pin=host.querySelector('.ev-map-pin'),box=host.firstElementChild.getBoundingClientRect();
-              for (const t of [0,240,680]) {
+              const face=pin.querySelector('.hn-rank-face');
+              if(Boolean(face)!==ranked || pin.getAttribute('aria-pressed')!==String(selected))throw Error('rank and selection');
+              if(ranked && !face.getAnimations().some(a=>a.animationName==='hn-rank-hop'))throw Error('missing hop');
+              for (const t of [0,222,240,680]) {
                 for(const a of host.getAnimations({subtree:true})){a.pause();a.currentTime=t}
                 const r=pin.getBoundingClientRect(),dot=scale==='dot'&&variant==='normal';
                 error=Math.max(error,Math.abs(r.x+r.width/2-(box.x+box.width/2)),Math.abs((dot?r.y+r.height/2:r.bottom+6)-box.bottom));
