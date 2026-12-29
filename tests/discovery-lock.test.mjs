@@ -12,3 +12,12 @@ test('source-pinned discovery modules match the reviewed shared release',()=>{
   }
   assert.match(readFileSync(new URL('app.js',base),'utf8'),/discovery-rail-0\.4\.59\.mjs/);
 });
+
+test('return adapter and service workspace use the same pinned source',()=>{
+  const base=new URL('../public/js/',import.meta.url);
+  const {returnModule:m}=JSON.parse(readFileSync(new URL('map-discovery.lock.json',base)));
+  const lock=JSON.parse(readFileSync(new URL('../vendor/hannun-map/lock.json',base)));
+  assert.equal(m.version,'0.4.63');assert.equal(lock.workspaceCommit,m.commit);
+  assert.equal(createHash('sha256').update(readFileSync(new URL(m.file,base))).digest('hex'),m.sha256);
+  assert.ok(readFileSync(new URL('app.js',base),'utf8').includes(m.file));
+});

@@ -59,6 +59,10 @@ with sync_playwright() as playwright:
             expect(page.locator('.hn-discovery-reset:visible,#reset:visible,.hn-reset-filters:visible')).to_have_count(1)
             expect(page.locator('.hn-tools .hn-discovery-share')).to_be_visible()
             expect(page.locator('.hn-share [data-action=share]')).to_be_hidden()
+            page.locator('.hn-tools .hn-discovery-share').click()
+            shared=page.locator('dialog[data-link-actions] input').input_value()
+            assert 'lat=' in shared and 'lng=' in shared and 'z=' in shared
+            page.locator('dialog[data-link-actions] header button').first.click()
         if width > 1000:
             heading = page.locator('.results-heading')
             expect(heading).to_be_visible()
@@ -319,6 +323,18 @@ with sync_playwright() as playwright:
         page.wait_for_timeout(450)
         after=measurement()
         assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=1,(before,after)
+        expect(target.locator('.hn-row')).to_be_focused()
+        # A second render starts while the first has temporarily detached the list.
+        for queued in [False,True]:
+            page.evaluate("""queued=>{
+              const list=document.getElementById('listContent');
+              const draw=()=>list.dispatchEvent(new Event('comparisonchange'));
+              draw();if(queued)queueMicrotask(draw);else draw();
+            }""",queued)
+            expect(target.locator('.hn-row')).to_be_focused()
+            page.wait_for_timeout(180)
+            after=measurement()
+            assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=2,(before,after)
         page.close()
         print("PASS detail status and list return",width,flush=True)
     # Verify the sheet transition with preview slots only. No ad SDK or live data.
