@@ -1,3 +1,5 @@
+// softm/hannun-map-web 0.4.62 @ e0ef4a35c5f78ffdf63eef01f3cce5b4eb6e7cbc src/marker-ranks.mjs
+import {visibleMarkerRanks} from './marker-ranks-0f26dc532e.mjs';
 // softm/hannun-map-web 0.4.61 @ 545fb80fd24ac54a7698a2135a8e769a04dae7b0 src/marker-picker.mjs
 import {createMarkerPicker} from './marker-picker-d0ece59a72.mjs';
 import {gridCluster} from '../vendor/hannun-map/markers.mjs';
@@ -223,9 +225,10 @@ export function selectMarkerModels(stations, bounds, { selectedId, summaries = n
   }
   picked.sort((a, b) => a.index - b.index);
   const originalNumbers = new Map(picked.map(record => [record.id, record.index + 1]));
+  const ranks = visibleMarkerRanks(picked, row => row.id, row => within(box, row.station));
   const models = buildMarkerModels(picked.map(record => record.station), { selectedId, summaries }).map(model => {
     const number = originalNumbers.get(model.id);
-    return { ...model, number, rank: number <= 5 ? number : null };
+    return { ...model, number, rank: ranks.get(model.id) ?? null };
   });
   const omittedCount = Math.max(0, visibleCount - picked.filter(record => within(box, record.station)).length);
   return { models, visibleCount, candidateCount, omittedCount, limited: omittedCount > 0, limit: cap };
