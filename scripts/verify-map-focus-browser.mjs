@@ -66,7 +66,19 @@ try{
       })).jsonValue();
       assert.ok(target,'a selectable marker must be visible');
       await page.locator(`.ev-map-pin[data-station-id=${JSON.stringify(target)}]`).click();
-      await page.locator('#stationDialog[open]').waitFor();
+      // Overlapping ranked pins first ask which station to open.
+      const picker=page.locator('dialog[data-hn-picker][open]');
+      const stationDialog=page.locator('#stationDialog[open]');
+      await picker.or(stationDialog).waitFor();
+      if(await picker.isVisible()){
+        const choices=picker.locator('section button');
+        const ids=await choices.evaluateAll(rows=>rows.map(row=>row.querySelector('small')?.textContent.split(' · ').at(-1)));
+        const index=ids.indexOf(target);
+        assert.ok(index>=0,'the overlap picker must include the clicked station');
+        await choices.nth(index).click();
+        await picker.waitFor({state:'hidden'});
+      }
+      await stationDialog.waitFor();
       const detail=page.locator('.hn-detail[open]');
       await detail.waitFor();
       await page.waitForFunction(id=>{
