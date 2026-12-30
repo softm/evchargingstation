@@ -16,6 +16,13 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
+      - name: Check out pinned SEO validator
+        uses: actions/checkout@v4
+        with:
+          repository: softm/hannun-seo-geo
+          ref: 7217473ea4364439f6f74f6201df2f8af2d89438
+          path: .seo-geo
+          persist-credentials: false
       - run: |
           npm run build
           node preview/cert.mjs

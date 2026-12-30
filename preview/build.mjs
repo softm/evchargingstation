@@ -7,9 +7,11 @@ const live=process.argv.includes('--live')
 const imports={}
 const data=js=>'data:text/javascript;base64,'+Buffer.from(js).toString('base64')
 function bundle(path) {
+  // Source files are immutable for this preview; production cache versions are URL-only.
+  path=path.replace(/\?v=[a-f\d]+$/i,'')
   const name='ev/'+path
   if(Object.hasOwn(imports,name))return name
-  assert.ok(/^(js|vendor)\/[\w./-]+\.m?js$/.test(path) && !path.includes('..'))
+  assert.ok(/^(js|vendor)\/[\w./-]+\.m?js$/.test(path) && !path.includes('..'), 'Invalid preview module: '+path)
   imports[name]=''
   let code=load('public/'+path)
   if(path==='js/app.js'){
