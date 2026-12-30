@@ -1,3 +1,4 @@
+import {mountMapListHeader} from './map-list-header-0.4.65.mjs';
 import {attachFilterShell} from './required-filter-0.4.64.js';
 import {bindFilterDraft,createResultReturn} from './result-return-0.4.63.mjs';
 // Address tools @ softm/hannun-map-web b4b280b127b5259b9cc29ee6f512c4936cfd45f7
@@ -1265,7 +1266,7 @@ workspace=mountWorkspace({
       const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>panel.close();
       document.body.append(panel);panel.append(legends,close);
       panel.addEventListener('close',()=>{controlsBox.append(legends);panel.remove()},{once:true});panel.showModal();
-    }else legends.scrollIntoView({block:'nearest'});
+    }else {mapHeader.showInfo();legends.scrollIntoView({block:'nearest'})}
   }},{label:'수집 원문',icon:'external',run:()=>document.querySelector('.header-source')?.click()}],
   findLabel:'충전소찾기',compareSelector:'[data-station-compare]',favoriteSelector:'.card-save,[data-favorite]',
   shortcuts:[['지역','locate','#regionSelect'],['커넥터','filter','#connectorSelect'],['정렬','list','#sortSelect']],
@@ -1315,10 +1316,11 @@ discoveryRail=mountDiscoveryRail(workspace.ui,{
   total:$('resultCount'),reset:resetFilters,submit:()=>$('searchForm').requestSubmit(),
   share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})
 });
+const filterButton=workspace.ui.root.querySelector('.service-bar button:has(.hn-filter-count)');
 attachFilterShell({
   panel:$('filterDialog'),header:$('filterDialog').querySelector('.filter-dialog-header'),
   footer:$('filterDialog').querySelector('.filter-dialog-footer'),submit:$('viewFilterResults'),
-  triggers:document.querySelectorAll('#filtersToggle,.hn-filterrow [data-action=filter],.hn-care-shortcuts button:first-child,.hn-bottomnav button[aria-label="필터"]')
+  triggers:[filterButton,...document.querySelectorAll('#filtersToggle,.hn-filterrow [data-action=filter],.hn-care-shortcuts button:first-child,.hn-bottomnav button[aria-label="필터"]')]
 });
 const placeTools=mountSearchTools(document,{
   searchForm:workspace.ui.root.querySelector('.hn-search'),
@@ -1339,6 +1341,11 @@ const placeTools=mountSearchTools(document,{
     appliedBounds=state.bounds=initialVisibleBounds(state.center,map.getBounds(),14);
     void loadRegions();
   }
+});
+const mapHeader=mountMapListHeader(workspace.ui,{
+  total:$('resultCount'),filterButton,
+  switches:[$('availableToggle'),$('unrestrictedToggle')],
+  infoLabel:'검색 범위·충전 상태·범례'
 });
 publicLists=connectLists({root:workspace.ui.root,site:'evchargingstation',title:'충전한눈',compared:care.compared,details:selectStation,regionAll:true,demo});
 comparison.mountOverlay(workspace.ui.root);
@@ -1370,7 +1377,7 @@ function startPolling() {
 }
 startPolling();
 welcomeAd.start();
-window.addEventListener('pagehide', event => { stopGroups(); clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer);inputTimer=null; cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listSizeObserver?.disconnect();listScrollSelection?.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
+window.addEventListener('pagehide', event => { stopGroups(); clearInterval(refreshTimer); clearTimeout(nearbyTimer); cancelMapSearch(); clearTimeout(inputTimer);inputTimer=null; cancelAnimationFrame(selectedListFrame); if(event.persisted)listScrollSelection?.suppress();else {listSizeObserver?.disconnect();listScrollSelection?.destroy();mapHeader.destroy();workspace?.ui.destroy();bottomAd.destroy();adManager.destroy();} });
 window.addEventListener('pageshow', event => { if (event.persisted) { startPolling(); if (!demo) refresh(); } });
 
 mountDiscoveryControls(document,{search:'#searchForm [type=submit]',filter:'#filtersToggle',heading:'#filterTitle',submit:'#filterDialog .filter-dialog-footer'});

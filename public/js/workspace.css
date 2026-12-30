@@ -230,3 +230,12 @@ body:has(.service-ui[data-mode=list]) #hannun-pwa-install{display:none!important
  .service-ui .hn-detail .hn-bar{padding:6px 10px;flex-shrink:0}
  .service-ui .hn-detail .hn-bar strong{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:16px}
 }
+
+/* The map rail keeps connector selection in the filter dialog. Preserve
+   applied chips, refresh warnings and the nearby status action. */
+.service-ui[data-hn-split-header] .hn-sidebar-controls .service-controls .search-panel :is(.select-row,.filter-chips),
+.service-ui[data-hn-split-header] .hn-sidebar-controls:not([data-hn-info]) .service-controls :is(.map-topbar,.results-heading,.ev-legends){display:none!important}
+.service-ui[data-hn-split-header] .hn-panel>.hn-sidebar-controls>.service-controls{
+  padding:0;border:0;gap:0;max-height:none;overflow:visible;
+}
+.service-ui[data-hn-split-header] .hn-panel>.hn-sidebar-controls .service-controls .search-panel{padding:0;margin:0}
