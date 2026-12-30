@@ -1,0 +1,76 @@
+/* Only the independent list has a view selector. Keep the mode switch. */
+[data-hn-map-list=care][data-mode=map] .hn-panel .hn-tools .hn-views{display:none!important}
+[data-hn-split-header][data-mode=map][data-workspace=search] .hn-panel>.hn-tools{display:none!important}
+[data-hn-split-header][data-mode=map][data-workspace=search].hn-unified-search:has(.hn-tools .hn-discovery-share) .hn-stage .hn-share button[data-action=share]{display:grid!important}
+[data-hn-split-header] .hn-panel>.hn-sidebar-controls{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 12px 0;
+ max-height:60%;overflow:auto;align-content:start;min-width:0;background:white
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-discovery-region select{
+ min-height:44px;background:#f0f4fc;color:#152637;border:1px solid transparent;font-size:14px
+}
+[data-hn-split-header] .hn-discovery-reset{min-height:44px}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls [data-hn-list-row=search]{
+ display:flex;gap:0;overflow:visible;align-items:stretch;width:100%;min-height:44px;
+ background:transparent;border:0;border-radius:0;outline:0
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-search input{
+ background:#f0f4fc;color:#152637;font-size:14px;border:0;border-radius:10px 0 0 10px;padding-inline:10px 2px
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-search button{
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;font-size:14px;font-weight:700
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-search .hn-service-mic{
+ background:#f0f4fc;color:#16333b;border:0;padding:4px;min-width:40px;border-radius:0
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-search .hn-service-mic:not(.hn-address-search){border-radius:0 10px 10px 0}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-search button[type=submit]{
+ border-radius:9px;background:var(--hn-primary,#004541);color:#fff;padding:0 12px;margin-left:6px
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls .hn-search [data-hn-list-filter]{
+ position:relative;gap:4px;border-radius:24px;padding:0 12px;margin-left:6px;
+ background:#a9eee4;color:#003d37;border:0;white-space:nowrap
+}
+[data-hn-list-filter] svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+[data-hn-list-filter] .hn-filter-count:not([hidden]){
+ position:absolute;right:-4px;top:-5px;min-width:18px;line-height:18px;font-size:11px;border-radius:12px;color:#fff;background:#00574c
+}
+[data-hn-list-row=results],[data-hn-list-row=switches]{display:flex;align-items:center;gap:8px;min-width:0}
+[data-hn-list-row=results]{order:-4}
+[data-hn-list-row=results] strong{font-size:17px;line-height:1.4;font-weight:800;color:#102233;white-space:nowrap;font-variant-numeric:tabular-nums}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls [data-hn-list-row=results] select{
+ flex:0 1 49%;margin-left:auto;min-height:40px;min-width:0;padding:0 9px;border:1px solid #cbd5da;
+ border-radius:22px;font-size:13px;font-weight:600;color:#294054;background:white;text-overflow:ellipsis
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls [data-hn-list-row=results] button{
+ font-size:18px;min-width:36px;min-height:44px;padding:0;color:#516878;background:transparent;border:0
+}
+[data-hn-list-row=switches]{order:-3;flex-wrap:wrap;column-gap:16px;row-gap:0}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls [data-hn-list-row=switches] button[aria-pressed]{
+ display:inline-flex;align-items:center;gap:7px;flex:none;min-height:44px;
+ padding:0;border:0;box-shadow:none;background:transparent;color:#294054;font-size:14px;font-weight:700
+}
+[data-hn-list-row=switches] button[aria-pressed]>:is(svg,.chip-icon){display:none}
+[data-hn-list-row=switches] button[aria-pressed]::before{
+ content:'';display:block;width:40px;height:22px;border-radius:16px;
+ background:radial-gradient(circle at 11px center,white 8px,transparent 9px),#98aabb
+}
+[data-hn-list-row=switches] button[aria-pressed=true]::before{
+ background:radial-gradient(circle at 29px center,white 8px,transparent 9px),var(--hn-primary,#004541)
+}
+[data-hn-map-list][data-hn-split-header] .hn-panel .hn-sidebar-controls :is(input,button,select):focus-visible{
+ outline:2px solid #087568;outline-offset:-2px
+}
+
+/* The summary owns reset while applied conditions exist. Keep the region
+   fallback for empty summaries and hosts without mountFilterSummary. */
+[data-hn-map-list=care][data-hn-split-header] .hn-sidebar-controls:has(.hn-active-filters:not([hidden]) > .hn-reset-filters:not([hidden])) > .hn-discovery-region {
+ grid-template-columns:repeat(2,minmax(0,1fr))
+}
+[data-hn-map-list=care][data-hn-split-header] .hn-sidebar-controls:has(.hn-active-filters:not([hidden]) > .hn-reset-filters:not([hidden])) > .hn-discovery-region .hn-discovery-reset {
+ display:none!important
+}
+[data-hn-map-list=care][data-hn-split-header][data-workspace=search] .hn-sidebar-controls .service-controls .hn-active-filters:not([hidden]) > button:is(.hn-reset-filters,#resetFiltersButton,#reset):not([hidden]) {
+ display:inline-flex!important;align-items:center;order:-1;min-height:36px;
+ white-space:nowrap;background:transparent;color:#516460;font-size:14px;font-weight:700;padding-inline:4px
+}
