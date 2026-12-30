@@ -89,4 +89,4 @@ console.log('Web build',manifest.mode,manifest.totalStations,'stations',config.d
 
 // Only the alternate entry loads the pinned entity views.
 import {buildEntityRoute} from './entity/route.mjs'
-await buildEntityRoute(root+'dist','#007966')
+await buildEntityRoute(root+'dist','#007966','https://ev.softm.net/')

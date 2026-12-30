@@ -13,6 +13,7 @@ self.addEventListener('message',event=>{
 self.addEventListener('fetch',event=>{
  const request=event.request;if(request.method!=='GET')return;
  const url=new URL(request.url);if(url.origin!==self.location.origin||isRuntimeData(url))return;
+ if(request.mode==='navigate'&&url.pathname.startsWith(new URL('./new/',self.registration.scope).pathname))return;
  if(request.mode==='navigate'){
   event.respondWith(fetch(request,{cache:'no-cache'}).then(response=>{if(response.ok && url.pathname===new URL(ROOT,self.location.href).pathname && !url.search){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(ROOT,copy))};return response;}).catch(()=>caches.open(CACHE_NAME).then(cache=>cache.match(request)).then(hit=>hit||caches.open(CACHE_NAME).then(cache=>cache.match(ROOT)))));return;
  }
