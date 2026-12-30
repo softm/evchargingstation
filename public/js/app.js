@@ -1,3 +1,4 @@
+import {attachFilterShell} from './required-filter-0.4.64.js';
 import {bindFilterDraft,createResultReturn} from './result-return-0.4.63.mjs';
 // Address tools @ softm/hannun-map-web b4b280b127b5259b9cc29ee6f512c4936cfd45f7
 import {createPlaceSearch,mountSearchTools} from './address-b4b280b127/discovery-tools.mjs';
@@ -1313,6 +1314,11 @@ discoveryRail=mountDiscoveryRail(workspace.ui,{
   region:$('regionSelect'),district:$('districtSelect'),input:$('searchInput'),sort:$('sortSelect'),
   total:$('resultCount'),reset:resetFilters,submit:()=>$('searchForm').requestSubmit(),
   share:()=>openLinkActions(document,{title:'충전한눈 지도',url:stationUrl(null).href})
+});
+attachFilterShell({
+  panel:$('filterDialog'),header:$('filterDialog').querySelector('.filter-dialog-header'),
+  footer:$('filterDialog').querySelector('.filter-dialog-footer'),submit:$('viewFilterResults'),
+  triggers:document.querySelectorAll('#filtersToggle,.hn-filterrow [data-action=filter],.hn-care-shortcuts button:first-child,.hn-bottomnav button[aria-label="필터"]')
 });
 const placeTools=mountSearchTools(document,{
   searchForm:workspace.ui.root.querySelector('.hn-search'),
