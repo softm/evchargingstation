@@ -67,10 +67,27 @@
 ## 변경 감지 및 반영
 
 1. [요금 출처 점검](../.github/workflows/tariff-watch.yml)은 매일 05:17 KST 예약, 요금 모듈 변경 시 main에서 실행, 필요시 수동 실행한다. 조회 전용이며 충전 상태 수집·배포 권한이 없다. 미등록 115개 코드는 자동 조회하지 않고 보류 13개 코드도 외부 요청하지 않는다.
-2. ME는 Worker의 공개 기준표에서 5개 구간·출처·기간·통화·단위를 검증해 비교한다. 민간 15곳은 robots 정책에 따라 공개 안내의 텍스트·이미지 경로 또는 EV 요금 이미지의 해시를 비교한다. 원문·이미지를 저장하지 않는다. 화면 변경은 단가 인상과 무관할 수 있으며 동적 데이터만 바뀌면 놓칠 수 있다. 원문 해시와 서비스에 공표된 단가 해시를 따로 비교한다.
+2. ME는 Worker의 공개 기준표에서 5개 구간·출처·기간·통화·단위를 검증해 비교한다. 민간 15곳 중 11곳은 robots 정책에 따라 공개 안내의 텍스트·이미지 경로 또는 EV 요금 이미지의 해시를 비교한다. 원문·이미지를 저장하지 않는다. 화면 변경은 단가 인상과 무관할 수 있으며 동적 데이터만 바뀌면 놓칠 수 있다. 원문 해시와 서비스에 공표된 단가 해시를 따로 비교한다.
 3. Actions 요약과 30일 보관 보고서에서 initial은 기준 생성, same은 일치, review는 변경 검토, unavailable은 확인 실패, held는 요청 보류다. 마지막 성공값은 Actions 캐시에 유지한다. 캐시가 사라지면 기준을 새로 만든다. 원문 변경 시 해당 코드의 검토일을 바꾸거나 원문이 복구될 때까지 검토 경고가 유지된다. 네트워크 오류로 검토일을 바꾸지 않는다.
 4. 민간 요금은 검토 후 [단가 DB](../public/js/tariff-book.js)의 해당 항목에 reviewedOn, 실제 시행일 from, 공개된 경우 종료일 다음 날 until을 YYYY-MM-DD로 기록하고 단가만 수정한다. 새 구간·예외는 매칭 코드와 테스트도 함께 변경한다. PR 검사와 병합 후 빌드가 standard-tariffs.json을 생성한다. 민간 원문을 임의로 숫자로 변환해 운영 DB에 쓰지 않는다.
 5. 앱이 열린 동안 일반 갱신에서 검토된 표준가 파일을 최대 한 시간마다 확인한다. 실패 시 5분 뒤 재시도한다. 검토일이 더 최신이며 출처·기간·구간·회원 구분이 맞는 개별 코드만 교체한다. 공공 자료는 기존 fees.json 갱신을 이용한다. 역순·중복·만료·이상값을 거부하고 유효한 직전 자료는 세션 내 유지한다. 변경은 표준가에만 해당한다. 범계 적용가는 별도 검증이 필요하다.
+
+## 2026-12-30 공식 출처 4곳 재검증
+
+[기존 점검 기록](https://github.com/softm/evchargingstation/actions/runs/52676634521)에서 네 곳 모두 첫 비교값을 얻지 못했다. 공개 화면 접근과 광고 앱의 요금표 자동 수집·재게시 조건을 구분했다. 아래 판단은 자동 점검 범위에 한정한다. 기존 개별 단가, 적용가 판정, 검토일은 변경하지 않았다.
+
+| 운영사 | 당시 오류와 재확인 | 공식 대안·이용 조건 | 자동 점검 |
+|---|---|---|---|
+| HY 현대엔지니어링 | ValueError. [E-pit](https://www.e-pit.co.kr/e-pit/traffic-guide) 최초 HTML에는 제목만 있고 렌더링 이후 회원·비회원 세 구간이 표시된다. 공지·약관·요금 화면의 Last-Modified가 같아 단가 변경을 판별할 수 없다. | [EV&](https://evn.hec.co.kr/brand/instructions.html)는 회원 단가와 구간이 달라 대체하지 않는다. [서비스 이용약관](https://www.e-pit.co.kr/policy/service) 제27조는 상업적 이용과 제3자 제공에 사전 승낙 조건을 둔다. | E-pit 접속 상태만 검사 |
+| NT 나이스차저 | URLError. 당시 DNS·TLS·시간 초과 중 어느 원인인지는 남아 있지 않다. 재확인 시 [기본 주소](https://www.nicecharger.co.kr/pages/info/pay.jsp)와 [보조 주소](https://nicecharger.co.kr/pages/info/pay.jsp)의 일반요금과 개별계약 구분이 일치했다. 가격을 식별할 ETag·Last-Modified는 없었다. | [회원 약관](https://www.nicecharger.co.kr/pages/policy/service.terms.jsp) 제19조의 영리 이용 사전 서면 승낙 조건을 고려했다. 보조 주소는 별도 이용허락이 아니다. | 접속 오류나 5xx에만 보조 주소 확인. 호스트별 robots 재확인 |
+| GS GS칼텍스 | HTTPError. [공식 요금표](https://www.gscev.com/kr/information/)와 robots 모두 [점검 공지](https://www.gscev.com/parking/service_pause_notice.html)로 302 응답. 공지 기간은 12월 24일 20시부터 2027년 1월 4일 08시까지다. | [법적 고지](https://www.gscev.com/kr/LegalNotice)는 개인적·비상업적 사용으로 제한한다. 점검 종료 시 자동으로 수집을 재개하지 않는다. | 외부 요청 보류 |
+| PK 펌프킨 | ValueError. [공식 요금 안내](https://www.e-bab.com/ebab-service/charge-fee/)는 열리지만 www 유무와 관계없이 robots 요청이 일반 포털 HTML을 반환했다. | [이용약관](https://www.e-bab.com/member/terms/) 제7조와 제11조의 수익 목적 이용 및 타인 제공 제한을 고려했다. | 외부 요청 보류 |
+
+[무공해차 통합누리집](https://ev.or.kr/nportal/member/initMemberJoinAction.do) 제17조와 [차지인포 약관](https://chargeinfo.ksga.org/front/register/step1)의 정보 이용 제한을 확인했다. [차지인포 공개 API 안내](https://chargeinfo.ksga.org/front/cs/api/infomation)만으로는 이들 네 사업자의 직접결제 요금 재사용을 확인할 수 없다. 로밍표·검색 캐시·비공개 응답으로 대체하지 않는다.
+
+- 출처 상태 held는 자동 원문 점검 보류다. 접속 상태 reachable은 고정한 공식 주소의 HEAD 응답이 HTML 200이라는 의미만 갖는다. 리디렉션, 접근 거부, 호출 제한, 잘못된 robots에는 다른 주소로 재시도하지 않는다. 원문 해시와 마지막 성공 시각, 검토 대기 표시는 유지한다.
+- 배포 상태 match는 [충전한눈 배포본](https://ev.softm.net/standard-tariffs.json)이 현재 저장소에서 빌드할 표준가와 일치한다는 뜻이다. 사업자 원문 변경 여부나 최신 단가를 보증하지 않는다. 중복·누락·가격 차이는 mismatch로, 형식·통신 실패는 unavailable로 표시한다. 일치한 경우에만 별도로 배포 단가 해시를 비교·갱신한다. main 변경 직후 배포가 진행 중이면 완료 이후 다시 비교한다.
+- [실행 기록](https://github.com/softm/evchargingstation/actions/workflows/tariff-watch.yml)의 요약 표와 tariff-watch 보고서에서 출처·접속·배포 결과를 분리해 확인한다. 원문 수집을 재개하려면 허용 출처와 이용 조건을 검토하고 정책·회귀 검사를 함께 수정한다.
 
 ## 재현
 

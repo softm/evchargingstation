@@ -36,3 +36,100 @@ class TariffWatch(unittest.TestCase):
 
         self.assertEqual(digest(300, 'a'), digest(300, 'b'))
         self.assertNotEqual(digest(300, 'a'), digest(301, 'a'))
+
+
+class ReviewedSources(unittest.TestCase):
+    def test_no_price_body_or_timestamp_for_review_only_sources(self):
+        from scripts.tariff_watch import HEAD_ONLY, REVIEW_ONLY, availability
+        previous = {'checkedAt': 'old', 'baseline': 'v1', 'pending': True}
+        for code in ('HY', 'NT', 'GS', 'PK'):
+            url = HEAD_ONLY[code][0] if code in HEAD_ONLY else 'https://example.org/'
+            requests = []
+
+            def robots(target):
+                self.assertTrue(target.endswith('/robots.txt'))
+                return 'text/plain', b'User-agent: *\nAllow: /'
+
+            def access(key, source):
+                return availability(key, source, robots, requests.append)
+
+            result, saved = check(code, {'use': 'public_fact', 'source': url},
+                                  previous, 'now', self.fail, access)
+            self.assertEqual(saved, previous)
+            self.assertTrue(result['pending'])
+            self.assertNotIn('checkedAt', result)
+            self.assertEqual(result['status'], 'held')
+            self.assertEqual(result['reason'], REVIEW_ONLY[code])
+            self.assertEqual(requests, [url] if code in HEAD_ONLY else [])
+            self.assertEqual(result['access']['status'], 'reachable' if requests else 'not_requested')
+
+    def test_nice_alias_requires_its_own_robots_and_only_on_network_error(self):
+        from urllib.error import HTTPError, URLError
+        from scripts.tariff_watch import HEAD_ONLY, availability
+        main, alternate = HEAD_ONLY['NT']
+        calls = []
+
+        def robots(url):
+            calls.append(url)
+            raise HTTPError(url, 404, 'not found', {}, None)
+
+        def request(url):
+            calls.append(url)
+            if url == main:
+                raise URLError(TimeoutError('private text'))
+
+        result = availability('NT', main, robots, request)
+        self.assertEqual(calls, ['https://www.nicecharger.co.kr/robots.txt', main,
+                                 'https://nicecharger.co.kr/robots.txt', alternate])
+        self.assertEqual(result['status'], 'reachable')
+        self.assertEqual(result['attempts'][0]['result'], 'timeout')
+        self.assertNotIn('private text', str(result))
+        self.assertEqual(availability('NT', main+'?x', self.fail, self.fail)['status'], 'not_requested')
+        for response in [('text/html', b'<body></body>'), ('text/plain', b'User-agent: *\nDisallow: /')]:
+            denied = availability('NT', main, lambda _: response, self.fail)
+            self.assertEqual(denied['status'], 'unavailable')
+            self.assertEqual(len(denied['attempts']), 1)
+        for status in [302, 403, 429]:
+            def blocked(url):
+                raise HTTPError(url, status, 'blocked', {}, None)
+            self.assertEqual(len(availability('NT', main, robots, blocked)['attempts']), 1)
+
+    def test_head_does_not_read_body_or_accept_notice_mime(self):
+        from unittest.mock import patch
+        from scripts.tariff_watch import HEAD_ONLY, head
+        with patch('scripts.tariff_watch.build_opener') as opener:
+            send = opener.return_value.open
+            res = send.return_value.__enter__.return_value
+            res.status = 200
+            res.headers.get_content_type.return_value = 'text/html'
+            head(HEAD_ONLY['HY'][0])
+            self.assertEqual(send.call_args.args[0].get_method(), 'HEAD')
+            res.read.assert_not_called()
+            res.headers.get_content_type.return_value = 'application/json'
+            with self.assertRaises(ValueError):
+                head(HEAD_ONLY['HY'][0])
+
+    def test_only_own_release_is_compared_and_duplicate_missing_or_wrong_amounts_fail(self):
+        from scripts.tariff_watch import RELEASE, compare_release, node
+        import copy
+        import json
+        base = json.loads(node('release'))
+
+        def read(url):
+            self.assertEqual(url, RELEASE)
+            return 'application/json', json.dumps(remote).encode()
+
+        remote = copy.deepcopy(base)
+        result = compare_release(base, read)
+        self.assertEqual(set(result), {'HY','NT','PK','GS'})
+        self.assertTrue(all(r['status']=='match' for r in result.values()))
+        rows = {row['id']:row for row in remote['operators']}
+        remote['operators'].append(rows['GS'])
+        remote['operators'].remove(rows['HY'])
+        rows['NT']['bands'][0][2] += 1
+        result = compare_release(base, read)
+        self.assertEqual(result['PK']['status'], 'match')
+        for code in ('NT','HY','GS'):
+            self.assertEqual(result[code], {'status':'mismatch'})
+        remote['unit'] = 'minute'
+        self.assertTrue(all(r['status']=='unavailable' for r in compare_release(base, read).values()))
