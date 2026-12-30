@@ -78,7 +78,7 @@ const coverageOf = value => Date.parse(value?.statusCoverageAt) || 0;
 
 export class DataClient {
   constructor(config = {}) {
-    this.base = new URL(`${String(config.apiBaseUrl || config.dataBaseUrl || './data').replace(/\/$/, '')}/`, location.href);
+    this.base = new URL(`${String(config.apiBaseUrl || config.dataBaseUrl || './data').replace(/\/$/, '')}/`, (globalThis.document?.baseURI||location.href));
     this.tariffRefresh = new TariffRefresh();
     this.cache = new Map();
     this.pendingRegions = new Map();

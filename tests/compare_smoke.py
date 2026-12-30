@@ -287,7 +287,7 @@ with sync_playwright() as playwright:
         page.close()
         print("PASS", width,flush=True)
     # Regression fixture only. A detail refresh promotes the tenth row to available.
-    for width in (390,1440):
+    for width,entry in [(390,""),(1440,""),(320,"new/"),(390,"new/"),(740,"new/"),(1360,"new/")]:
         page=browser.new_page(viewport={"width":width,"height":844},service_workers="block")
         page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin) else r.abort())
         region=dict(code="11",name="서울특별시",path="fixture.json",stationCount=60)
@@ -302,7 +302,7 @@ with sync_playwright() as playwright:
                 schemaVersion=1,kind="station-status",stationId="CV002057",regionCode="11",
                 observedAt=now,complete=True,chargers=[dict(id="01",status="2",observedAt=now)]))
         page.route("**/api/status?*",detail_status)
-        page.goto(origin+"?region=11")
+        page.goto(origin+entry+"?region=11")
         cards=page.locator(".station-card")
         expect(cards).to_have_count(60)
         page.locator('.hn-segment [data-mode=list]').click()
@@ -316,20 +316,26 @@ with sync_playwright() as playwright:
             if target.evaluate("e=>e.closest('.hn-list').scrollTop > 0"):
                 break
         def measurement():
+            # A refresh can briefly park the list before the workspace puts it back.
+            expect(page.locator('.hn-list .station-card')).to_have_count(60)
             return cards.evaluate_all("""rows=>[rows.map(r=>r.dataset.stationId),
                 rows[9].closest('.hn-list').scrollTop,rows[9].getBoundingClientRect().top]""")
         before=measurement()
         assert before[0][9]=="CV002057" and before[1]>0
-        target.locator('.hn-row').click()
+        target.locator('.he-open' if entry else '.hn-row').click()
         expect(page.locator('.hn-detail[open]')).to_be_visible()
-        expect(target.locator('.availability')).to_contain_text('대기')
+        if entry:
+            expect(target.locator('.he-value').first).to_have_text('1기')
+            expect(page.locator('.he-identity .he-value').first).to_have_text('1기')
+        else:
+            expect(target.locator('.availability')).to_contain_text('대기')
         assert any("CV002057" in url for url in replies)
-        page.locator('.hn-detail .hn-close').click()
+        page.locator('.he-stage .he-close' if entry else '.hn-detail .hn-close').click()
         expect(page.locator('.hn-detail')).to_be_hidden()
         page.wait_for_timeout(450)
         after=measurement()
         assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=1,(before,after)
-        expect(target.locator('.hn-row')).to_be_focused()
+        expect(target.locator('.he-open' if entry else '.hn-row')).to_be_focused()
         # A second render starts while the first has temporarily detached the list.
         for queued in [False,True]:
             page.evaluate("""queued=>{
@@ -337,12 +343,12 @@ with sync_playwright() as playwright:
               const draw=()=>list.dispatchEvent(new Event('comparisonchange'));
               draw();if(queued)queueMicrotask(draw);else draw();
             }""",queued)
-            expect(target.locator('.hn-row')).to_be_focused()
+            expect(target.locator('.he-open' if entry else '.hn-row')).to_be_focused()
             page.wait_for_timeout(180)
             after=measurement()
             assert before[0]==after[0] and abs(before[1]-after[1])<=1 and abs(before[2]-after[2])<=2,(before,after)
         page.close()
-        print("PASS detail status and list return",width,flush=True)
+        print("PASS detail status and list return",entry,width,flush=True)
     # Verify the sheet transition with preview slots only. No ad SDK or live data.
     for width,expected in [(390,3),(320,0)]:
         sheet=browser.new_page(viewport={"width":width,"height":844},service_workers="block")
