@@ -1,4 +1,4 @@
-import {summarizeStation,chargerState,typeInfo,isOpen24,hasCoordinates,safePhone} from './domain.js'
+import {summarizeStation,chargerState,typeInfo,isOpen24,hasCoordinates,safePhone,distanceKm} from './domain.js'
 import {stationPrices,feeLabel} from './fees.js'
 
 export function connect({mountEntityWorkspace,metric,badge,group,row,link,action},
@@ -9,7 +9,9 @@ export function connect({mountEntityWorkspace,metric,badge,group,row,link,action
     const stats=state.summaries.get(s.id)??summarizeStation(s,region,state.filters,now,ttl)
     const units=s.chargers||[],partial=stats.matching!==stats.total
     const connectors=[...new Set(units.map(c=>typeInfo(c.type).name))]
-    const common={title:s.name,address:s.address,category:s.operatorName||'전기차 충전소',
+    const km=distanceKm(state.center,s)
+    const range=Number.isFinite(km)?km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km':''
+    const common={title:s.name,subtitle:[range,s.address,connectors.join(' · ')].filter(Boolean).join(' · '),address:s.address,category:s.operatorName||'전기차 충전소',
       selected:state.selectedId===s.id,favorite:state.favorites.has(s.id),compared:comparison.ids.includes(s.id),
       badges:[badge(demo&&'가상 예시','warning'),badge(s.restricted===true&&'이용 제한','warning'),
         badge(stats.stale&&'확인 지연','warning'),badge(stats.hasBusOnly&&'버스 전용 포함','warning'),
@@ -42,5 +44,12 @@ export function connect({mountEntityWorkspace,metric,badge,group,row,link,action
   }
   return mountEntityWorkspace({list:$('listContent'),port:workspace.scroller,dialog:workspace.ui.root.querySelector('.hn-detail'),
     primary:'.station-name',describe,change:(kind,s)=>kind==='favorite'?favorite(s.id):comparison.toggle(s.id,s.name),
-    close:()=>workspace.ui.closeDetail(),more:'요금 계산 · 주변 충전소 · 상세 정보'})
+    close:()=>workspace.ui.closeDetail(),shortcuts:[
+      {label:'요금 계산',selector:'#costEnergy',icon:'price'},
+      {label:'주변 충전소',selector:'#ev-nearby',icon:'locate'},
+      {label:'충전기 상세',selector:'#ev-units',icon:'list'},
+      {label:'요금 기준',selector:'#ev-fees',icon:'report'},
+      {label:'주소 복사',selector:'[data-action="copy-address"]',icon:'copy',click:true},
+      {label:'카카오 길찾기',selector:'a[href^="https://map.kakao.com/"]',icon:'directions',click:true}
+    ],more:'요금 계산 · 주변 충전소 · 상세 정보'})
 }
