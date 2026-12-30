@@ -11,5 +11,13 @@
     "commit": "08d1a7fa495dfc07ab0c85ad0f1e2e8287bf4970",
     "file": "result-return-0.4.63.mjs",
     "sha256": "a5c30557b90d142fbce002fc99349f708286e5894c9c773dcb9bc13176340824"
+  },
+  "mapListHeader": {
+    "version": "0.4.65",
+    "commit": "2231157516a62199b84fb82a133d76c40ca1f0e1",
+    "files": {
+      "map-list-header-0.4.65.css": "e04038ba81d27c0fedcd8b7badd372fcdca229e0d3e6537fb8f1b1b98274c5ca",
+      "map-list-header-0.4.65.mjs": "2ad089d5f22b91dddb3d023e594d62b5d690c32b3ae21cc82f7898980a004da5"
+    }
   }
 }

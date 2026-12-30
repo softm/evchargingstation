@@ -57,14 +57,18 @@ with sync_playwright() as playwright:
         expect(page.locator('.service-controls .hn-result-tools')).to_have_count(0)
         if width > 1000:
             expect(page.locator('.hn-discovery-reset:visible,#reset:visible,.hn-reset-filters:visible')).to_have_count(1)
-            expect(page.locator('.hn-tools .hn-discovery-share')).to_be_visible()
-            expect(page.locator('.hn-share [data-action=share]')).to_be_hidden()
-            page.locator('.hn-tools .hn-discovery-share').click()
+            expect(page.locator('.hn-tools .hn-discovery-share')).to_be_hidden()
+            expect(page.locator('.hn-share [data-action=share]')).to_be_visible()
+            expect(page.locator('.hn-views')).to_be_hidden()
+            page.locator('.hn-share [data-action=share]').click()
             shared=page.locator('dialog[data-link-actions] input').input_value()
             assert 'lat=' in shared and 'lng=' in shared and 'z=' in shared
             page.locator('dialog[data-link-actions] header button').first.click()
         if width > 1000:
             heading = page.locator('.results-heading')
+            info = page.locator('[data-hn-list-row=results] button')
+            expect(heading).to_be_hidden()
+            info.click()
             expect(heading).to_be_visible()
             expect(heading.locator('h2')).to_be_hidden()
             expect(heading.locator('#refreshButton')).to_be_visible()
@@ -79,6 +83,8 @@ with sync_playwright() as playwright:
             expect(page.locator('.ev-legends .power-legend')).to_be_visible()
             expect(page.locator('.ev-legends .map-legend')).to_be_visible()
             legend.click()
+            info.click()
+            expect(heading).to_be_hidden()
         if width == 390:
             page.locator('.hn-filterrow [data-action=search]').click()
             sheet=page.locator('dialog.hn-discovery-dialog[open]')

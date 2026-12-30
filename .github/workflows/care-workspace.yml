@@ -25,6 +25,7 @@ jobs:
       - run: npm run build
       - run: |
           python -m pip install playwright
+          python tests/map-list-header.py
           CHROMIUM_BIN="$(command -v google-chrome)" python tests/compare_smoke.py
       - name: Verify detail popup cards, status and refresh
         uses: softm/hannun-map-web/tests/detail-popup@3aa95dd64fb58440345e59621712248fa025a45d
