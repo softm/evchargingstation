@@ -1,5 +1,13 @@
 name: Tariff source watch
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/tariff-watch.yml'
+      - 'public/js/tariff-book.js'
+      - 'public/js/tariff-refresh.js'
+      - 'scripts/tariff_watch.py'
+      - 'scripts/tariff-source.mjs'
   schedule:
     - cron: '17 20 * * *'
   workflow_dispatch:

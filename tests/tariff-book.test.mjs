@@ -33,7 +33,7 @@ test('no invented amounts for missing, ambiguous or out-of-scope evidence',()=>{
     assert.equal(row.member,undefined);
     assert.equal(row.nonmember,undefined);
   }
-  for(const changes of [{id:1},{type:'06'},{outputKw:null},{outputKw:'7'},{outputKw:3},{method:'동시'},{method:''}])
+  for(const changes of [{id:1},{type:'06'},{outputKw:null},{outputKw:'7'},{outputKw:3},{method:''}])
     assert.equal(price('PI',7,{},changes).badge,'미확인');
   for(const id of ['PL','EC','CO','HE','RE','TS']) assert.equal(price(id).badge,'미확인');
   assert.equal(price('PI',7,{note:'주차 무료'}).badge,'표준');
@@ -71,4 +71,29 @@ test('published source registry has no ambiguous intervals or numeric prices in 
     }
   }
   assert.equal(price('BE',100).nonmember,null);
+});
+
+test('shared output never supplies a guessed connector rating or a guest-to-member copy',()=>{
+  const shared={method:'동시'};
+  for(const [code,g] of [['PI',470],['CV',590],['ST',590]]) {
+    assert.deepEqual(price(code,100,{},{type:'06'}),{badge:'표준',member:null,nonmember:g});
+    assert.equal(price(code,100,{name:'별도 계약'},shared).badge,'별도');
+  }
+  assert.deepEqual(price('PI',7,{},shared),{badge:'표준',member:null,nonmember:470});
+  const guest=price('PI',100,{},shared);
+  assert.deepEqual(guest,{badge:'표준',member:null,nonmember:470});
+  assert.equal(price('PI',100,{regionCode:'11'},shared).badge,'미확인');
+  assert.equal(price('PI',100,{address:'서울특별시 강남구'},shared).badge,'미확인');
+  assert.equal(price('CV',100,{name:'고속도로 휴게소'},shared).badge,'별도');
+  assert.equal(price('ST',100,{},shared).member,391);
+  assert.equal(price('ST',14,{},shared).member,295);
+  assert.equal(price('BN',100,{},shared).member,347.2);
+  for(const id of ['HY','HM','ME','NT','LU']) assert.equal(price(id,100,{},shared).badge,'미확인');
+  assert.equal(price('EV',7,{},{method:''}).member,296);
+  assert.equal(price('EV',7,{},{method:'기타'}).badge,'미확인');
+  assert.equal(price('SF',3).badge,'미확인');
+  assert.equal(price('SF',11,{operatorName:'스타코프(주)스타코프'}).member,294);
+  const s=station('CV',{chargers:[{...charger,...shared,type:'04',outputKw:100}]});
+  assert.deepEqual(stationFeeCoverage(null,s,{now}),{total:1,member:0,nonmember:1});
+  assert.match(chargerRowsHTML(s,{},null,{now}),/회원<\/dt><dd><span class="price-unknown">미확인.*비회원<\/dt><dd>590원/);
 });

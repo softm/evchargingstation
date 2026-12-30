@@ -147,9 +147,6 @@ function standardQuote(book,station,charger,catalog,day) {
   if ((book.from && day < book.from) || (book.until && day >= book.until)) return unknown('기간');
   if (type === '11') return separate('버스 전용');
   if (!isPrice(kw) || !['01','02','03','04','05','06','07','08','09','10'].includes(type)) return unknown('출력·타입');
-  if (method !== '단독' && !(book.flat && method === '동시')) return unknown('커넥터 출력');
-  if (!book.flat && (['03','05','06','10'].includes(type) ||
-      (type === '02' && kw >= 50) || (kw < 30 && !['02','07','08'].includes(type)))) return unknown('커넥터');
   const highway = facilityKind === 'C0' || facilityDetailCode === 'C001' || /고속도로|휴게소/.test(station.name);
   if (book.excludeHighway && highway) return separate('휴게소 요금');
   if (id === 'PI' && (regionCode === '11' || /^서울/.test(station.address))) return unknown('서울시 지원 여부');
@@ -158,6 +155,25 @@ function standardQuote(book,station,charger,catalog,day) {
   if (id === 'SF' && type !== '02') return unknown('AC 단자 확인');
   if (id === 'ER' && kw === 7) return separate('단지별 요금');
   if (id === 'HY' && /해피차저/.test(station.name)) return separate('제휴 요금');
+  // A missing charging mode can only be immaterial for a genuine flat rate.
+  if (!['단독','동시'].includes(method) && !(book.flat && (method == null || method === '')))
+    return unknown('커넥터 출력');
+  const multi = ['03','05','06','10'].includes(type);
+  if (!book.flat && ((type === '02' && kw >= 50) || (kw < 30 && !['02','07','08'].includes(type))))
+    return unknown('커넥터');
+  if (!book.flat && (method === '동시' || multi)) {
+    // The ordinary ST and BN tariffs price the fast charger class as a whole.
+    // Only single-standard units qualify. Never divide the plant rating by arm count.
+    const dcClass = ['ST','BN'].includes(id) && type === '04' && kw >= 50;
+    const acClass = id === 'ST' && type === '02' && kw <= 30;
+    if (!dcClass && !acClass) {
+      // Explicit common nonmember price, even where the member tier is unknowable.
+      const guest = book.bands[0]?.[3];
+      if (book.commonGuest && isPrice(guest) && book.bands.every(row=>row[3] === guest))
+        return {badge:'표준',member:null,nonmember:guest};
+      return unknown(method === '동시' ? '커넥터 출력' : '커넥터');
+    }
+  }
   if (id === 'ME') {
     if (catalog?.unit !== 'kWh' || catalog.currency !== 'KRW' || catalog.mode !== 'public_reference') return unknown('공공요금 출처');
     const quote = chargerFee(catalog,station,charger);
@@ -173,7 +189,7 @@ function standardQuote(book,station,charger,catalog,day) {
 
 export function stationPrices(catalog,station,{now=Date.now(),demo=false}={}) {
   const chargers = station.chargers || [];
-  const book = tariffFor(station);
+  const book = tariffFor(station,catalog);
   const skip = reason => chargers.map(()=>unknown(reason));
   if (demo || station.summaryOnly || !idOK(station.id) || !Number.isFinite(now)) return skip('설비');
   if (!book || (station.id === 'PI313875' && station.operatorId !== 'PI')) return skip('사업자');
