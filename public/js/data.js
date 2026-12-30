@@ -1,3 +1,4 @@
+import { TariffRefresh } from './tariff-refresh.js';
 import { intersects } from './domain.js';
 import { unpackSearchIndex } from './national-search.js';
 
@@ -78,6 +79,7 @@ const coverageOf = value => Date.parse(value?.statusCoverageAt) || 0;
 export class DataClient {
   constructor(config = {}) {
     this.base = new URL(`${String(config.apiBaseUrl || config.dataBaseUrl || './data').replace(/\/$/, '')}/`, location.href);
+    this.tariffRefresh = new TariffRefresh();
     this.cache = new Map();
     this.pendingRegions = new Map();
     this.searchCache = null;
@@ -152,10 +154,14 @@ export class DataClient {
   }
 
   async fees(signal) {
-    const value = await this.request('fees.json', signal);
-    if (!Array.isArray(value.operators) || value.currency !== 'KRW' || value.unit !== 'kWh')
-      throw new Error('충전요금 데이터 형식을 확인할 수 없습니다.');
-    return value;
+    // Keep source checks outside the user request path. Read only reviewed releases.
+    const [value] = await Promise.all([
+      this.request('fees.json',signal).catch(()=>null),
+      this.tariffRefresh.update(),
+    ]);
+    const result = this.tariffRefresh.accept(value);
+    if (!result.operators.length && !result.standards.size) throw Error('충전요금 데이터 형식을 확인할 수 없습니다.');
+    return result;
   }
 
   async collectionAttempt() { return this.request('collection-attempt.json'); }

@@ -1,3 +1,4 @@
+import { publishedRates } from './tariff-refresh.js';
 import { DataClient } from './data.js';
 import { summarizeCollection, verifyRegionCounts } from './data-status-model.js';
 import { LiveStatusClient } from './live-status.js';
@@ -64,7 +65,16 @@ function render(manifest, build, fees, attempt, health) {
   $('warningsList').innerHTML = problems.map(problem => `<li>${esc(problem)}</li>`).join('');
   $('pageCheckedAt').textContent = `이 화면에서 결과를 읽은 시각: ${time(new Date().toISOString())}`;
   const rates = (fees?.operators || []).flatMap(operator => operator.rates || []);
-  $('tariffSummary').innerHTML = fees ? `<p>연결 운영사 <strong>${number(fees.operators.length)}개</strong> · 회원 요금 항목 ${number(rates.filter(rate => rate.membership === 'member').length)}건 · 비회원 요금 항목 ${number(rates.filter(rate => rate.membership === 'nonmember').length)}건</p><p class="hint">출처: ${esc(fees.source?.name || '미확인')}<br>수집 확인 시각: ${time(fees.collectedAt)} · ${fees.collectedAt ? '요금표 확인 시각이며 실제 결제 보장이 아닙니다.' : '공표 기준 자료 · 자동 수집 확인 시각 미등록'}</p>` : '<p class="hint">요금 자료를 확인하지 못했습니다. 충전소·충전기 수집 결과는 위에서 확인하세요.</p>';
+  const day = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  const active = publishedRates().operators.map(b=>fees?.standards?.get(b.id) || b)
+    .filter(b=>b.from <= day && (!b.until || day < b.until));
+  const latest = active.map(b=>b.reviewedOn).sort().at(-1);
+  const source = fees?.operators?.length
+    ? `<p>외부 요금 자료 ${number(fees.operators.length)}개 운영사 · 회원 ${number(rates.filter(r=>r.membership==='member').length)}건 · 비회원 ${number(rates.filter(r=>r.membership==='nonmember').length)}건</p>
+      <p class="hint">${esc(fees.source?.name || '미확인')} · ${fees.collectedAt ? time(fees.collectedAt) : '수집 확인 시각 미등록'}</p>`
+    : '<p>외부 요금 자료 미확인</p>';
+  $('tariffSummary').innerHTML = `<p>표준요금표 <strong>${active.length}개 운영사</strong> · 최근 개별 검토 ${esc(latest || '미확인')}</p>
+    ${source}<p class="hint">표준요금은 결제 참고용입니다. <a href="https://github.com/softm/evchargingstation/actions/workflows/tariff-watch.yml" target="_blank" rel="noopener noreferrer">출처 변경 점검 기록 ↗</a></p>`;
   $('statusContent').hidden = false;
 }
 

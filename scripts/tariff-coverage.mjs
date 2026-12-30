@@ -1,5 +1,7 @@
 // Usage: node scripts/tariff-coverage.mjs <local worker data directory> > docs/TARIFF-COVERAGE.md
 import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -7,6 +9,11 @@ import {stationPrices} from '../public/js/fees.js';
 import {tariffs} from '../public/js/tariff-book.js';
 
 const dir = process.argv[2];
+// Optional path to the trusted prior checkout, for a like-for-like migration audit.
+const baseline = process.argv[3] && await import(pathToFileURL(join(process.argv[3],'public/js/fees.js')));
+const reasons = new Map(), deltas = new Map();
+const labelsByReason = {permission:'이용 조건 보류',unresolved:'현행 단가·계약 대조 필요',
+  open_unmapped:'공개 스케줄과 기기 연결 미확인',사업자:'등록 단가 없음 또는 명칭 불일치'};
 const read = name => readFile(join(dir,name));
 const manifest = JSON.parse(await read('manifest.json'));
 const fees = JSON.parse(await read('fees.json'));
@@ -34,6 +41,27 @@ for (const entry of manifest.regions) {
     if (!groups.has(key)) groups.set(key,empty());
     const group = groups.get(key);
     const prices = stationPrices(fees,station,{now});
+    const prior = baseline?.stationPrices(fees,station,{now}) || prices;
+    assert.equal(prior.length,prices.length);
+    prior.forEach((old,i)=>{
+      const current = prices[i];
+      if (old.member > 0 || old.nonmember > 0) {
+        assert.deepEqual(current,old,station.id+' existing quote changed');
+        return;
+      }
+      const reason = labelsByReason[old.reason] || old.reason;
+      assert.ok(reason);
+      const k = old.badge+' | '+reason;
+      const r = reasons.get(k) || {total:0,added:0};
+      reasons.set(k,r);
+      r.total++;
+      if (current.member > 0 || current.nonmember > 0) {
+        r.added++;
+        const d = deltas.get(key) || {both:0,member:0,guest:0};
+        deltas.set(key,d);
+        d[current.member && current.nonmember ? 'both' : current.member ? 'member' : 'guest']++;
+      }
+    });
     const n = station.operatorName;
     group.names.set(n,(group.names.get(n)||0)+prices.length);
     for (const price of prices) {
@@ -78,3 +106,23 @@ console.log('| 코드 | 대표 명칭 | 전체 | 회원 | 비회원 | 두 요금
 console.log('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|');
 print('',all);
 for (const [code,row] of sorted) print(code,row);
+
+const hash = createHash('sha256').update(await read('manifest.json')).digest('hex');
+console.log('\nManifest SHA-256 \u0060'+hash+'\u0060');
+const sum = (list,field)=>[...list.values()].reduce((n,r)=>n+r[field],0);
+const original=sum(reasons,'total'), added=sum(reasons,'added');
+assert.equal(original-added,all.별도+all.미확인);
+assert.equal(added,sum(deltas,'both')+sum(deltas,'guest')+sum(deltas,'member'));
+console.log('\n## '+(baseline?'변경 전 미표시 사유와 개선':'미표시 사유')+'\n');
+console.log('동일 설비 기준으로 기기마다 처음 보류된 사유 한 개를 집계합니다. 변경 후에도 숫자가 없으면 잔여에 포함합니다.\n');
+console.log('| 분류 | 사유 | 대상 | 신규 표시 | 잔여 |\n|---|---|---:|---:|---:|');
+for (const [k,r] of [...reasons].sort((a,b)=>b[1].total-a[1].total))
+  console.log('| '+k+' | '+[r.total,r.added,r.total-r.added].map(num).join(' | ')+' |');
+console.log('| 합계 | | '+[original,added,original-added].map(num).join(' | ')+' |');
+if (baseline) {
+  console.log('\n## 사업자별 신규 표시\n');
+  console.log('| 코드 | 회원·비회원 | 회원만 | 비회원만 | 합계 |\n|---|---:|---:|---:|---:|');
+  for (const [key,r] of [...deltas].sort())
+    console.log('| '+key+' | '+[r.both,r.member,r.guest,r.both+r.member+r.guest].map(num).join(' | ')+' |');
+  console.log('| 합계 | '+[sum(deltas,'both'),sum(deltas,'member'),sum(deltas,'guest'),added].map(num).join(' | ')+' |');
+}

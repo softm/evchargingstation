@@ -8,6 +8,7 @@ import { versionAssets } from './version-assets.mjs';
 import { buildAdConfig, normalizeMigratedAdEnvironment } from './ad-config.mjs';
 
 import { stageRegions, workerData } from './worker-data.mjs';
+import { publishedRates } from '../public/js/tariff-refresh.js';
 import { buildSeo } from './seo.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -15,6 +16,7 @@ const output = path.join(root, 'dist');
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 await cp(path.join(root, 'public'), output, { recursive: true, filter: p => !/\.(?:DS_Store|pyc)$/.test(p) });
+await writeFile(path.join(output,'standard-tariffs.json'), JSON.stringify(publishedRates())+'\n');
 await versionAssets(output, process.env.GITHUB_SHA || 'local');
 const context = { window: {} };
 vm.runInNewContext(await readFile(path.join(root, 'public/config.js'), 'utf8'), context);

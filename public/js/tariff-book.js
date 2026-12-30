@@ -18,24 +18,24 @@ export const tariffs = {
   ME:{names:['기후에너지환경부','기후부','환경부'],use:'public_schedule',from:'2026-08-01',
     source:'https://ev.or.kr/nportal/board/generalView.do?ARTC_ID=24873&boardType=notice',
     note:'기후부 회원카드',bands:[]}, // prices from the existing public fees.json
-  PI:fact(['GS차지비','차지비','지에스차지비'],chargeV.source,'단독 커넥터 · 서울시 지원사업 제외',[
+  PI:fact(['GS차지비','차지비','지에스차지비'],chargeV.source,'최소 정격 기준 · 서울시 지원사업 제외',[
     ac(g.slow,v),[30,50,g.medium,v],[50,100,g.fast50,v],[100,200,g.fast100,v],[200,Infinity,g.ultra,v]
-  ],{from:'2026-08-01'}),
+  ],{from:'2026-08-01',commonGuest:true}),
   EV:fact(['에버온'],'https://everon.co.kr/pricing','베이직 기준 · 스마트·시간 할인 제외',
     [[0,Infinity,296,380]],{flat:true}),
   LU:fact(['LG유플러스볼트업','엘지유플러스볼트업','엘지유플러스','LG유플러스'],
     'https://voltup.kr/faq','일반 회원 · 아파트 급속 행사 제외',[ac(295,null),dc(350,null)]),
   ST:fact(['SK일렉링크'],'https://skelectlink.co.kr/membership/charge','일반 생활권 · 구독 제외',
-    [ac(295,590),exact(30,295,590),dc(391,590)],{excludeHighway:true}),
+    [ac(295,590),exact(30,295,590),dc(391,590)],{excludeHighway:true,commonGuest:true}),
   HM:fact(['휴맥스이브이','HUMAXEV'],'https://humaxmobility.com/global/faq/','투루차저 기본 단가',
     [exact(7,280,480),exact(50,320,480),exact(100,340,480)]),
   CV:fact(['채비'],'https://chaevi.com/kr/service/price.php','일반 회원 · 휴게소·구독 제외',
-    [ac(289,590),[30,50,315,590],[50,100,410,590],[100,Infinity,430,590]],{excludeHighway:true}),
+    [ac(289,590),[30,50,315,590],[50,100,410,590],[100,Infinity,430,590]],{excludeHighway:true,commonGuest:true}),
   HY:fact(['현대엔지니어링'],'https://www.e-pit.co.kr/e-pit/traffic-guide','E-pit 일반 · 미출차 수수료 제외',
     [[0,50,290,400],[50,200,350,500],[200,Infinity,390,500]]),
   NT:fact(['NICE인프라','한국전자금융'],'https://www.nicecharger.co.kr/pages/info/pay.jsp',
     '나이스차저 일반 단가 · 개별 계약 제외',[ac(295,null),[50,100,320,null],[100,Infinity,350,null]]),
-  SF:fact(['스타코프'],'https://www.starkoff.co.kr/price','AC 표준형 · 3.5 kW 콘센트형 구분',
+  SF:fact(['스타코프','스타코프스타코프'],'https://www.starkoff.co.kr/price','AC 표준형 · 3.5 kW 콘센트형 구분',
     [exact(3.5,260,null),exact(7,294,370),exact(11,294,370)]),
   PC:fact(['아이파킹','파킹클라우드'],'https://www.iparkingev.co.kr/kr/service/price.php',
     '비회원 결제 지원 모델에 한함',[ac(299,400),exact(50,345,450),exact(100,345,450)]),
@@ -66,9 +66,11 @@ export const tariffs = {
 };
 
 const normalize = name => String(name ?? '').replace(/주식회사|㈜|\(주\)|\s/g,'').toUpperCase();
-export function tariffFor(station) {
+export function tariffFor(station,catalog) {
   const key = station.operatorId;
   if (!Object.hasOwn(tariffs,key)) return null;
   const book = tariffs[key];
-  return book.names.some(name => normalize(station.operatorName) === normalize(name)) ? book : null;
+  if (!book.names.some(name => normalize(station.operatorName) === normalize(name))) return null;
+  const update = catalog?.standards instanceof Map && catalog.standards.get(key);
+  return update && book.use === 'public_fact' ? {...book,...update} : book;
 }

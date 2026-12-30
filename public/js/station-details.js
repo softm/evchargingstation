@@ -153,9 +153,13 @@ export function publicCardRatesHTML(catalog, station, {demo = false} = {}) {
 
 // GS ChargeV publishes a separate schedule for Seoul-supported sites and prices
 // per connector. Never infer a station quote from its plant rating or address.
-function chargeVStandard(station) {
-  if (station.operatorId !== 'PI' || !tariffFor(station)) return '';
-  const {member,nonmember,source} = CHARGEV_STANDARD;
+function chargeVStandard(station,book,now) {
+  if (station.operatorId !== 'PI' || !book) return '';
+  const day = new Date(now + 9*3600000).toISOString().slice(0,10);
+  if (day < book.from || (book.until && day >= book.until)) return '';
+  const source = book.source, nonmember = book.bands[0][3];
+  const member = {outlet:book.outlet ?? CHARGEV_STANDARD.member.outlet};
+  OUTPUT_TIERS.forEach((tier,index)=>{ member[tier.key] = book.bands[index][2]; });
   const tiers = [{key:'outlet',name:'과금형',range:'3 kW'}, ...OUTPUT_TIERS];
   const installed = new Set((station.chargers || []).map(charger => charger.outputKw === 3 ? 'outlet' : chargerSpeed(charger)));
   return `<section class="chargev-standard">
@@ -166,17 +170,17 @@ function chargeVStandard(station) {
         <td>${member[t.key]}</td><td>${nonmember}</td></tr>`).join('')}</tbody>
     </table>
     <small>커넥터당 최소 정격 기준 · 서울시 지원사업·할인 등 예외</small>
-    <a class="official-fee" href="${source}" target="_blank" rel="noopener noreferrer">GS차지비 요금표 · 2026.08.01 기준 ↗</a>
+    <a class="official-fee" href="${source}" target="_blank" rel="noopener noreferrer">GS차지비 요금표 · ${esc(book.from.replaceAll('-','.'))} 기준 ↗</a>
   </section>`;
 }
 
 export function tariffGuideHTML(catalog, station, {demo = false, now = Date.now()} = {}) {
   if (demo) return '';
-  const book = tariffFor(station);
+  const book = tariffFor(station,catalog);
   const prices = stationPrices(catalog,station,{now});
   const {total,member,nonmember} = coverage(prices);
   const applied = prices.filter(p=>p.badge === '적용');
-  const standard = chargeVStandard(station);
+  const standard = chargeVStandard(station,book,now);
   const source = book?.source || 'https://ev.or.kr/nportal/evcarInfo/initEvcarChargePriceV2.do';
   const label = member || nonmember ? `충전기 ${total}기 중 회원 요금 ${member}기 · 비회원 요금 ${nonmember}기`
     : '회원·비회원 요금 미확인';
@@ -186,6 +190,6 @@ export function tariffGuideHTML(catalog, station, {demo = false, now = Date.now(
     <strong>${esc(station.operatorName || '운영사 미확인')} · ${label}</strong>
     ${count ? `<p>${count}</p>` : ''}
     ${note ? `<p>${note}</p>` : ''}
-    ${standard ? '' : `<a class="official-fee" href="${esc(source)}" target="_blank" rel="noopener noreferrer">${book ? esc(book.note)+' · 출처 '+reviewedOn+' 확인' : '사업자별 요금·로밍 확인'} ↗</a>`}
+    ${standard ? '' : `<a class="official-fee" href="${esc(source)}" target="_blank" rel="noopener noreferrer">${book ? esc(book.note)+' · 출처 '+esc(book.reviewedOn || reviewedOn)+' 확인' : '사업자별 요금·로밍 확인'} ↗</a>`}
   </div>`;
 }
