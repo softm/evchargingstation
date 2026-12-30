@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]/'public'
 lock=json.loads((root/'js/map-discovery.lock.json').read_text())['mapListHeader']
-assert lock['version']=='0.4.65' and len(lock['commit'])==40
+assert lock['version']=='0.4.66' and len(lock['commit'])==40
 for name,digest in lock['files'].items():
     assert hashlib.sha256((root/'js'/name).read_bytes()).hexdigest()==digest
 
@@ -21,6 +21,19 @@ def check(browser,url,w,h):
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+    # External SDK requests are blocked in this fixture. Supply only the
+    # viewport adapter, preserving the real EV filtering and rendering.
+    if w>1000:
+        def fixed_bounds(route):
+            source=(root/'js/map.js').read_text().replace('export async function createMap(', 'async function unusedMap(')
+            route.fulfill(content_type='text/javascript',body=source+"""
+export async function createMap(){
+    return {getCenter:()=>({lat:37.5658,lng:126.979}),getZoom:()=>12,
+      getBounds:()=>window.testBounds||({south:37.3,north:37.8,west:126.6,east:127.4}),
+      setStations:rows=>window.testPins=rows.map(x=>x.id),resize(){},setCenter(){},focus(){}}
+}
+""")
+        page.route(url+'js/map.js',fixed_bounds)
     page.goto(url+'?demo=1',wait_until='domcontentloaded')
     loc=page.locator
     views=loc('.hn-tools .hn-views')
@@ -74,7 +87,39 @@ def check(browser,url,w,h):
         loc('#searchInput').fill('시청')
         loc('.hn-search [type=submit]').click()
         expect(loc('[data-hn-list-row=results] strong')).to_have_text('검색 결과 1곳')
-        loc('.hn-discovery-reset:visible').click()
+        reset=loc('.hn-active-filters > .hn-reset-filters:first-child')
+        expect(reset).to_have_text('↻ 조건 초기화')
+        expect(loc('.hn-discovery-reset')).to_be_hidden()
+        reset.click()
+        expect(loc('#searchInput')).to_have_value('')
+        expect(loc('.hn-discovery-reset')).to_be_visible()
+        expect(loc('#resultCount')).to_have_text('8')
+        page.evaluate('window.testBounds={south:37.566,north:37.567,west:126.977,east:126.979}')
+        loc('.hn-discovery-region select').first.select_option('auto')
+        expect(loc('#resultCount')).to_have_text('1')
+        assert page.evaluate('window.testPins')==['DEMO001']
+        area=page.get_by_role('button',name='지도 영역 조건 해제')
+        expect(area).to_be_visible()
+        expect(reset).to_be_visible()
+        expect(loc('.hn-discovery-reset')).to_be_hidden()
+        loc('#unrestrictedToggle').click()
+        expect(loc('#resultCount')).to_have_text('1')
+        area.click()
+        expect(loc('#resultCount')).to_have_text('6')
+        assert len(page.evaluate('window.testPins'))==6
+        expect(loc('#regionSelect')).to_have_value('all')
+        expect(loc('#unrestrictedToggle')).to_have_attribute('aria-pressed','true')
+        expect(area).to_have_count(0)
+        expect(reset).to_be_visible()
+        loc('.hn-discovery-region select').first.select_option('auto')
+        expect(area).to_be_visible()
+        reset.click()
+        expect(loc('#regionSelect')).to_have_value('all')
+        expect(loc('#unrestrictedToggle')).to_have_attribute('aria-pressed','false')
+        expect(loc('.hn-active-filters')).to_be_hidden()
+        expect(loc('#resultCount')).to_have_text('8')
+        assert len(page.evaluate('window.testPins'))==8
+        expect(loc('.hn-discovery-reset')).to_be_visible()
         expect(loc('#resultCount')).to_have_text('8')
     else:
         expect(rows).to_have_count(0)

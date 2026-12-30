@@ -1,4 +1,4 @@
-import {mountMapListHeader} from './map-list-header-0.4.65.mjs';
+import {mountMapListHeader} from './map-list-header-0.4.66.mjs';
 import {attachFilterShell} from './required-filter-0.4.64.js';
 import {bindFilterDraft,createResultReturn} from './result-return-0.4.63.mjs';
 // Address tools @ softm/hannun-map-web b4b280b127b5259b9cc29ee6f512c4936cfd45f7
@@ -304,7 +304,7 @@ async function refreshSelectedStatus() {
 }
 
 
-const updateChips=mountStationFilters({defaults:DEFAULT_FILTERS,change:changeFilters,reset:resetFilters});
+const updateChips=mountStationFilters({defaults:DEFAULT_FILTERS,change:changeFilters,reset:()=>resetFilters(true)});
 function updateControls() {
   $('availableToggle').setAttribute('aria-pressed', String(state.filters.available));
   $('unrestrictedToggle').setAttribute('aria-pressed', String(state.filters.unrestricted));
@@ -328,7 +328,7 @@ function updateControls() {
   const province=['auto','all'].includes(state.region)?'':$('regionSelect').selectedOptions[0]?.textContent;
   const applied=updateChips(state.filters,districts.value,()=>{
     districts.set('');state.listLimit=60;cancelFilterFit();render();
-  },province,clearRegionScope);
+  },province,clearRegionScope,usesViewport(state.region,userArea)&&appliedBounds ? clearMapArea : null);
   workspace?.ui.setExtraConditionsActive(Boolean(applied || !['all','auto'].includes(state.region)));
   $('extraFilterCount').textContent = count;
   $('extraFilterCount').hidden = !count;
@@ -731,14 +731,37 @@ async function clearRegionScope() {
   await loadRegions();
 }
 
-async function resetFilters() {
+// Remove only the map boundary. Keep any explicitly chosen administrative
+// region and the remaining filters, and leave the camera in place.
+async function clearMapArea(includeRegion=false) {
+  cancelMapSearch();
+  cancelFilterFit();
+  releaseReading();
+  state.navigationRevision++;
+  initialRegionPending=false;
+  automaticNational=false;
+  userArea=false;
+  appliedBounds=null;
+  state.sharedId=null;
+  state.listLimit=60;
+  if(state.region==='auto'||(includeRegion && state.region!=='all')){
+    state.region='all';
+    await loadRegions();
+  } else render();
+  if(workspace)workspace.scroller.scrollTop=0;
+}
+
+async function resetFilters(clearSummary=false) {
   releaseReading();
   clearTimeout(inputTimer);inputTimer=null;
   districts.set('');
   state.filters = { ...DEFAULT_FILTERS };
   state.listLimit = 60;
   cancelFilterFit();
-  if(state.region !== 'auto') await clearRegionScope();
+  if(clearSummary){
+    // The summary includes the scope itself. Do not keep a hidden area filter.
+    await clearMapArea(true);
+  } else if(state.region !== 'auto') await clearRegionScope();
   else render();
   if(workspace)workspace.scroller.scrollTop=0;
   const station = currentStation();
