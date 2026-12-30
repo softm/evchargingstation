@@ -7,7 +7,7 @@ import { buildSearchIndex } from './build-search-index.mjs';
 import { versionAssets } from './version-assets.mjs';
 import { buildAdConfig, normalizeMigratedAdEnvironment } from './ad-config.mjs';
 
-import { stageRegions, workerData } from './worker-data.mjs';
+import { linkWorkerFees, stageRegions, workerData } from './worker-data.mjs';
 import { publishedRates } from '../public/js/tariff-refresh.js';
 import { buildSeo } from './seo.mjs';
 
@@ -31,6 +31,8 @@ const remote = process.env.EV_PAGES_BUILD === 'true';
 if (remote) {
   config.apiBaseUrl='';
   config.dataBaseUrl=workerData;
+  const statusFile=path.join(output,'data-status.html');
+  await writeFile(statusFile,linkWorkerFees(await readFile(statusFile,'utf8')));
 } else if (!process.env.PUBLIC_EV_DATA_BASE_URL) {
   config.dataBaseUrl='./data';
 }

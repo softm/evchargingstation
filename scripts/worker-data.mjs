@@ -6,6 +6,14 @@ import {gunzipSync} from 'node:zlib';
 import {setTimeout as delay} from 'node:timers/promises';
 
 export const workerData='https://softm.github.io/evchargingstation-worker/data/';
+// Pages removes dist/data after SEO generation. The static link must work
+// even without JavaScript, in both the original and the /new/ status page.
+export function linkWorkerFees(html) {
+  const href='href="./data/fees.json"';
+  if (!html.includes(href)) throw Error('Missing local fee link in data-status.html');
+  return html.replaceAll(href,`href="${new URL('fees.json',workerData)}"`);
+}
+
 export async function stageRegions(dir, fetcher=fetch) {
   async function read(file) {
     for(let n=0;;n++){
