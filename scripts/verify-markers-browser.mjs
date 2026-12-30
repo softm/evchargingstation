@@ -28,8 +28,13 @@ try {
      const bounds=document.querySelector('#map').getBoundingClientRect();
      const pins=[...document.querySelectorAll(selector)].sort((a,b)=>Number(a.classList.contains('is-ranked'))-Number(b.classList.contains('is-ranked')));
      const pin=pins.find(p=>{const b=p.getBoundingClientRect();return b.left>bounds.left+30&&b.right<bounds.right-30&&b.top>bounds.top+30&&b.bottom<bounds.bottom-30;});
+     // Ranked pins wrap the status glyph in a face. Never count the nested
+     // access-lock glyph as the station status icon.
+     const ranked=pin.classList.contains('is-ranked');
+     const symbol=pin.querySelector(ranked ? ':scope > .hn-rank-face > svg' : ':scope > svg');
+     if(!symbol)throw new Error('Missing station status icon on '+(ranked?'ranked':'ordinary')+' pin');
      const box=pin.getBoundingClientRect(),anchor=pin.closest('.ev-map-marker').getBoundingClientRect();
-     return {ranked:pin.classList.contains('is-ranked'),badge:pin.querySelector('.ev-map-pin-rank')?.textContent,dense:document.querySelector('#map').classList.contains('ev-map-dense'),count:document.querySelectorAll('.ev-map-pin').length,width:box.width,height:box.height,anchorX:Math.abs((box.left+box.width/2)-(anchor.left+anchor.width/2)),anchorY:Math.abs((document.querySelector('#map').dataset.markerScale==='dot'?box.top+box.height/2:box.bottom+6)-anchor.bottom),countVisible:getComputedStyle(pin.querySelector('.ev-map-pin-count')).display!=='none',symbolVisible:getComputedStyle(pin.querySelector(':scope > svg')).display!=='none',overflow:document.documentElement.scrollWidth>innerWidth};
+     return {ranked,badge:pin.querySelector('.ev-map-pin-rank')?.textContent,dense:document.querySelector('#map').classList.contains('ev-map-dense'),count:document.querySelectorAll('.ev-map-pin').length,width:box.width,height:box.height,anchorX:Math.abs((box.left+box.width/2)-(anchor.left+anchor.width/2)),anchorY:Math.abs((document.querySelector('#map').dataset.markerScale==='dot'?box.top+box.height/2:box.bottom+6)-anchor.bottom),countVisible:getComputedStyle(pin.querySelector('.ev-map-pin-count')).display!=='none',symbolVisible:getComputedStyle(symbol).display!=='none' && symbol.getClientRects().length>0,overflow:document.documentElement.scrollWidth>innerWidth};
     },selector);
     if(state.ranked){assert.ok(zoom>=16);assert.match(state.badge,/^[1-5]위$/);}
     assert.ok(state.count<=800);assert.ok(state.anchorX<1&&state.anchorY<1,'scale preserves the geographic anchor');assert.equal(state.overflow,false);
