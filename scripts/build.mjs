@@ -86,3 +86,7 @@ console.log('Web build',manifest.mode,manifest.totalStations,'stations',config.d
   const body = await io.readFile(worker,'utf8');
   await io.writeFile(worker,body.replace('auto057', 'auto057-'+digest.digest('hex').slice(0,16)));
 }
+
+// Only the alternate entry loads the pinned entity views.
+import {buildEntityRoute} from './entity/route.mjs'
+await buildEntityRoute(root+'dist','#007966')

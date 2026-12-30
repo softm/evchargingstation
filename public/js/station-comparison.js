@@ -80,23 +80,26 @@ export function mountStationComparison({list,detail,key,rows,fields,select,toast
   }
   function update(){
     save(':compare',items);refresh();
+    if(document.documentElement.dataset.entity)list.dispatchEvent(new Event('entitycollection'));
     if(list.closest('[data-workspace=saved]'))list.dispatchEvent(new Event('comparisonchange'));
   }
   document.addEventListener('click',event=>{
     const b=event.target.closest('[data-station-compare]');
     if(!b)return;
-    const id=b.dataset.stationCompare;
+    toggle(b.dataset.stationCompare,b.dataset.stationName);
+  });
+  function toggle(id,name){
     const ids=new Set(items.map(x=>x.id));
     if(!toggleCollectionId(ids,id,4)){toast('충전소는 최대 4곳까지 비교할 수 있습니다.');return}
-    items=ids.has(id)?[...items,{id,name:b.dataset.stationName}]:items.filter(x=>x.id!==id);
+    items=ids.has(id)?[...items,{id,name}]:items.filter(x=>x.id!==id);
     update();
-  });
+  }
   function compared(){
     const wanted=new Set(items.map(i=>i.id));
     const found=new Map(rows().filter(r=>wanted.has(String(r.id))).map(r=>[String(r.id),r]));
     return items.map(i=>found.get(i.id)||i);
   }
-  return {mountOverlay,refresh,compared,get ids(){return items.map(i=>i.id)},button(row,escape){
+  return {mountOverlay,refresh,compared,toggle,get ids(){return items.map(i=>i.id)},button(row,escape){
     const i=items.findIndex(x=>x.id===String(row.id));
     return '<button type="button" data-station-compare="'+escape(row.id)+'" data-station-name="'+escape(row.name)+'" aria-pressed="'+(i>=0)+'">'+(i<0?'＋ 담기':(i+1)+' · 빼기')+'</button>';
   }};

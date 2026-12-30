@@ -1,3 +1,8 @@
+// The normal route loads neither the adapter nor its CSS.
+const entityEntry=document.documentElement.dataset.entity;
+const entityUI=entityEntry ? await import(new URL(entityEntry,document.baseURI)) : null;
+const entityProfile=entityUI ? await import('./entity-profile.js') : null;
+let entityView;
 import {mountMapListHeader} from './map-list-header-0.4.66.mjs';
 import {attachFilterShell} from './required-filter-0.4.64.js';
 import {bindFilterDraft,createResultReturn} from './result-return-0.4.63.mjs';
@@ -528,6 +533,7 @@ function render() {
     if (fit) resultFit.request(state.visible.filter(s=>hasCoordinates(s)));
   }
   workspace?.sync(shown,$('stationDialog').open?state.selectedId:null);
+  entityView?.render(shown,$('listContent').querySelectorAll('.station-card'));
   syncAds();
   // Selection handlers reveal once. Periodic renders preserve manual scrolling.
   queueGroups(saved);
@@ -841,6 +847,7 @@ async function selectStation(id, { preserveView = false, origin = 'list' } = {})
       map?.focus(station, { zoom: origin === 'scroll' ? map?.getZoom?.() || 14 : Math.max(16, map?.getZoom?.() || 16) });
     }
     if (!sameOpen) {
+      entityView?.clear();
       $('detailContent').dataset.stationId = '';
       $('detailContent').innerHTML = `<div class="detail-toolbar"><h2 id="detailTitle">${esc(station.name)}</h2><button class="icon-button close-detail" type="button" data-action="close" aria-label="충전소 상세 닫기">${icon('close')}</button></div><div class="loading-state"><span class="loader"></span><p>충전소 상세 정보를 불러오고 있습니다</p></div>`;
       if (!$('stationDialog').open) $('stationDialog').show();
@@ -1013,6 +1020,7 @@ function renderDetails(station) {
     scroller.scrollTop = sameStation ? scrollTop : 0;
   }
   updateCost();
+  entityView?.show(station);
 }
 
 async function copyText(text, success = '복사했습니다.') {
@@ -1332,6 +1340,11 @@ workspace=mountWorkspace({
   footer:document.querySelector('.sidebar-footer'),
   compare:()=>document.querySelector('.station-views [data-open]').click()
 });
+if(entityUI){
+  entityView=entityProfile.connect(entityUI,{workspace,comparison,$,state,stationRegion,threshold,liveStatus,demo,formatTime,favorite});
+  $('listContent').addEventListener('entitycollection',entityView.refresh);
+}
+
 discoveryRail=mountDiscoveryRail(workspace.ui,{
   openFilters:openDomain,filterCount:domainCount,applySearch:submitSearch,
   openPlace:text=>placeTools.open(text),
