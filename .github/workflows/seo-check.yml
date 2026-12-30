@@ -16,9 +16,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: softm/hannun-seo-geo
-          ref: ad9be2897676582795e17fee5d1a9654a707e672
+          ref: 49e79fe87d864fcc40a6b7ca6d40f3c1a292f3ea
           path: .seo-geo
           persist-credentials: false
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Check current production SEO baseline
+        run: npm run verify:seo:http
+      - name: Keep published SEO audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-http-${{ github.run_id }}-${{ github.run_attempt }}
+          path: verification/seo/http.json
+          retention-days: 7
+          if-no-files-found: error
