@@ -123,7 +123,19 @@ try{
       await page.locator('.hn-discovery-reset').evaluate(button=>button.click());
       await page.waitForFunction(()=>document.getElementById('regionSelect').value==='auto');
       assert.equal(await page.locator('#districtSelect').inputValue(),'');
+      // Region reset returns to the viewport. Its boundary is an active
+      // condition until the user clears the whole summary.
+      const area=page.getByRole('button',{name:'지도 영역 조건 해제',exact:true});
+      await area.waitFor({state:'visible'});
+      assert.equal(await chips.count(),1);
+      const reset=page.locator('.hn-active-filters > .hn-reset-filters:first-child');
+      assert.equal((await reset.innerText()).trim(),'↻ 조건 초기화');
+      await reset.click();
+      await page.waitForFunction(()=>document.getElementById('regionSelect').value==='all');
+      assert.equal(await page.locator('#districtSelect').inputValue(),'');
       assert.equal(await chips.count(),0);
+      assert.ok(await page.locator('.hn-active-filters').isHidden());
+      await page.locator('.service-ui[data-mode="list"][data-view="compact"] .station-card').first().waitFor({state:'attached',timeout:90000});
       assert.deepEqual(errors,[]);
       results.push({viewport,provider,pass:true});
     }catch(error){
