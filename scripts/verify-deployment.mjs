@@ -75,6 +75,11 @@ async function verify() {
   if (!html.includes('./data-status.html') || !statusPage.includes('id="dataSummary"')
       || !statusPage.includes('./js/data-status.js') || !statusScript.includes('summarizeCollection')
       || !statusCss.includes('.metrics')) throw new Error('Mandatory data status page or its entry link/assets are missing.');
+  const feeHref=`href="${new URL('fees.json',workerData)}"`;
+  for (const page of [statusPage,await get('new/data-status.html')]) {
+    if (!page.includes(feeHref) || page.includes('href="./data/fees.json"'))
+      throw Error('Published status page must link to the Worker Pages fee catalog');
+  }
   if (summarizeCollection(manifest).problems.length) throw new Error('Published collection totals do not match regional results.');
   if (!manifest.searchIndex || !/^search\/stations-[a-f0-9]{20}\.json\.gz$/.test(manifest.searchIndex.path)
       || manifest.searchIndex.stationCount !== manifest.totalStations || manifest.searchIndex.chargerCount !== manifest.totalChargers
