@@ -1,6 +1,6 @@
 import { publishedRates } from './tariff-refresh.js';
 import { DataClient } from './data.js';
-import { summarizeCollection, verifyRegionCounts } from './data-status-model.js';
+import { summarizeCollection, verifyRegionCounts, collectionAttemptStatus } from './data-status-model.js';
 import { LiveStatusClient } from './live-status.js';
 
 const $ = id => document.getElementById(id);
@@ -22,8 +22,16 @@ async function buildInfo() {
 function render(manifest, build, fees, attempt, health) {
   const result = summarizeCollection(manifest);
   const warnings = (manifest.warnings || []).map(warning => `수집 알림: ${warning.code || 'UNKNOWN'}`);
-  const attemptLabel = attempt?.status === 'error' ? `실패 · ${attempt.code === 'NETWORK_ERROR' ? '수집 API 통신 오류' : '원본 수집 오류'}` : attempt?.status === 'success' ? '성공' : '기록 미등록';
-  const problems = [...result.problems, ...warnings, ...(attempt?.status === 'error' ? [`최근 원본 수집 시도 ${attemptLabel}. 이전 정상 자료와 원래 확인 시각을 유지합니다.`] : [])];
+  const latestAttempt = collectionAttemptStatus(manifest, attempt);
+  const attemptLabel = latestAttempt.state === 'error' ? `실패 · ${latestAttempt.code === 'NETWORK_ERROR' ? '수집 API 통신 오류' : '원본 수집 오류'}`
+    : latestAttempt.state === 'success' ? '성공'
+    : latestAttempt.state === 'stale' ? '최신 기록 미확인 · 이전 기록 응답'
+    : latestAttempt.state === 'invalid' ? '최신 기록 미확인 · 기록 검증 필요' : '기록 미등록';
+  const attemptWarning = latestAttempt.state === 'error'
+    ? `최근 원본 수집 시도 ${attemptLabel}. 이전 정상 자료와 원래 확인 시각을 유지합니다.`
+    : latestAttempt.state === 'stale' ? '게시 기준보다 오래된 수집 시도 기록을 받았습니다. 최신 시도의 성공·실패는 확인되지 않았습니다. 현황 새로고침으로 확인해 주세요.'
+    : latestAttempt.state === 'invalid' ? '수집 시도 기록의 형식 또는 시각을 확인할 수 없습니다. 게시 자료와는 별개입니다.' : null;
+  const problems = [...result.problems, ...warnings, ...(attemptWarning ? [attemptWarning] : [])];
   const notice = $('loadStatus');
   notice.className = `notice${problems.length || (result.hasData && !result.statusFresh) ? ' warning' : ''}`;
   notice.textContent = !result.hasData ? '아직 게시된 수집 데이터가 없습니다.' : problems.length ? '수집된 데이터를 표시합니다. 아래 확인 항목을 살펴보세요.' : result.statusFresh ? '수집 결과가 게시되어 있습니다. 최근 상태 수집 범위를 확인했습니다.' : '수집 결과가 게시되어 있습니다. 충전기 상태 갱신이 오래되어 현재 상태는 확인이 필요합니다.';
@@ -47,7 +55,7 @@ function render(manifest, build, fees, attempt, health) {
     ['변경분 연속 확인 범위', minute?.coverageAt?time(minute.coverageAt):'미연결'],
     ['변경분 최근 시도', minute?.last?time(new Date(minute.last.minute*60000).toISOString())+' · '+({ok:'성공',failed:'실패',running:'처리 중'}[minute.last.result]||'확인 필요')+' · '+(minute.last.error||'오류 기록 없음'):'이력 없음'],
     ['변경분 처리량', minute?.last?number(minute.last.changes)+'건 · 누락 '+number(minute.last.missed)+'건 · 당일 호출 '+number(minute.last.used)+'회':'미확인'],
-    ['최근 원본 수집 시도', `${time(attempt?.attemptedAt)} · ${attemptLabel}`],
+    ['최근 원본 수집 시도', `${time(latestAttempt.attemptedAt)} · ${attemptLabel}`],
     ['화면 자동 확인', '1분마다 게시된 자료 확인 · 원본 수집 실행과 별개'],
     ['충전소 직접 상태 조회 서버', health?.ready ? '연결 · 선택한 충전소 직접 조회 가능' : health?.code === 'UNCONFIGURED' ? '서버 배포됨 · API 인증키 연결 필요' : health?.code === 'URL_UNCONFIGURED' ? '서버 주소 미등록' : health?.code === 'DAILY_LIMIT' ? 'API 일일 조회 한도 초과' : '직접 조회 불가 · 기존 게시 자료 유지'],
     ['직접 조회 방식', '전국 상태 지연 시 지도 중심에서 가까운 미확인 충전소를 5분 간격으로 최대 3곳씩 조회합니다. 상세 화면에서는 1분마다 확인하며 같은 충전소의 응답을 최대 2분간 공유합니다.'],

@@ -29,3 +29,22 @@ export function verifyRegionCounts(entry, region) {
   const complete = region.complete !== false;
   return { stations, chargers, valid: complete && stations === entry.stationCount && chargers === entry.chargerCount };
 }
+
+// An edge-cached attempt record can be older than the published snapshot.
+// It is not evidence of the latest success or failure; keep it separate
+// from the independent, validated snapshot coverage.
+export function collectionAttemptStatus(manifest, attempt, now = Date.now()) {
+  if (!attempt) return {state:'missing'};
+  const stamp = Date.parse(attempt.attemptedAt);
+  const coverage = Date.parse(manifest.statusCoverageAt);
+  const validTime = typeof attempt.attemptedAt === 'string'
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(attempt.attemptedAt)
+    && Number.isFinite(stamp)
+    && new Date(stamp).toISOString().slice(0,19) === attempt.attemptedAt.slice(0,19);
+  const validResult = attempt.status === 'success' && attempt.code === null
+    || attempt.status === 'error' && typeof attempt.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(attempt.code);
+  if (attempt.schemaVersion !== 1 || !validTime || !validResult
+      || !Number.isFinite(coverage) || stamp > now + 60000) return {state:'invalid'};
+  if (stamp < coverage) return {state:'stale'};
+  return {state:attempt.status, attemptedAt:attempt.attemptedAt, code:attempt.code};
+}
