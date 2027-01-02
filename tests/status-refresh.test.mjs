@@ -12,8 +12,10 @@ const client = () => {
 const now=Date.now();
 function snapshot(release, age=0) {
   const stamp=new Date(now-age*1000).toISOString();
-  return {schemaVersion:1,mode:'snapshot',generatedAt:stamp,statusCoverageAt:stamp,
-    regions:[{code:'11',path:'releases/'+release+'/regions/11.json.gz'}]};
+  release='20270102T120425-'+Buffer.from(release).toString('hex').slice(0,10).padEnd(10,'0');
+  return {registryRelease:release,freshnessThresholdSeconds:600,totalStations:1,totalChargers:1,
+    schemaVersion:1,mode:'snapshot',generatedAt:stamp,statusCoverageAt:stamp,
+    regions:[{code:'11',stationCount:1,chargerCount:1,path:'releases/'+release+'/regions/11.json.gz'}]};
 }
 
 test('30 distinct minute URLs, one request for overlapping refreshes and no reuse of cached manifest URL', async t=>{
@@ -58,7 +60,7 @@ test('same region ID replaces an expired release and reuses unchanged gzip',asyn
   c.request=async path=>{
     if(path.includes('manifest'))return current;
     downloads++;
-    return {regionCode:'11',complete:true,statusCoverageAt:current.statusCoverageAt,
+    return {mode:'snapshot',regionCode:'11',complete:true,statusCoverageAt:current.statusCoverageAt,
       stations:[{id:'001',lat:37,lng:127,chargers:[{id:'01',status:'2',outputKw:100}]}]};
   };
   const render=async()=>{
@@ -81,7 +83,7 @@ test('expired edge on both current and fixed URLs can recover the new immutable 
   c.request=async path=>{
     visits.push(path);
     if(path===minuteManifest(now+900000))return good;
-    if(path===good.regions[0].path)return {regionCode:'11',statusCoverageAt:good.statusCoverageAt,
+    if(path===good.regions[0].path)return {mode:'snapshot',regionCode:'11',statusCoverageAt:good.statusCoverageAt,
       complete:true,stations:[{id:'S',chargers:[{id:'01',status:'2'}]}]};
     return old;
   };
@@ -105,5 +107,48 @@ test('refresh before expiry without extending old observations or rolling back',
   const offline=client(); let attempts=0;
   offline.request=async()=>{attempts++;throw Error('offline')};
   await assert.rejects(offline.manifest(),/offline/);
-  assert.equal(attempts,2);
+  assert.equal(attempts,3);
+});
+
+test('#1629: use the verified alternate before the next minute poll, even with a 738s canonical cache hit',async t=>{
+  const at=Date.parse('2027-01-02T12:05:52.030Z');
+  t.mock.method(Date,'now',()=>at);
+  const c=client(), hits=[];
+  const release='20270102T120425-abc1234567';
+  function build(id, stamp) {
+    return {schemaVersion:1,mode:'snapshot',generatedAt:stamp,statusCoverageAt:stamp,
+      registryRelease:id,freshnessThresholdSeconds:600,totalStations:1,totalChargers:1,
+      regions:[{code:'11',path:'releases/'+id+'/regions/11.json.gz',stationCount:1,chargerCount:1}]};
+  }
+  const newest=build(release,'2027-01-02T12:03:52Z');
+  const primary=build('20270102T115755-123456abcd','2027-01-02T11:57:55Z');
+  const expired=build('20270102T115334-1111111111',new Date(at-738028).toISOString());
+  c.request=async path=>{
+    hits.push(path);
+    if(path==='manifest.json')return expired;
+    if(path===minuteManifest(at))return primary;
+    if(path===minuteManifest(at+900000))return newest;
+    throw Error('unexpected path');
+  };
+  const entry=(await c.manifest()).regions[0];
+  assert.equal(entry.path,newest.regions[0].path);
+  assert.equal(hits.length,3);
+  const data={regionCode:'11',mode:'snapshot',complete:true,statusCoverageAt:newest.statusCoverageAt,
+    stations:[{id:'S',chargers:[{id:'01',status:'2'}]}]};
+  for(const changed of [{complete:false},{statusCoverageAt:expired.statusCoverageAt},{stations:[]}]){
+    c.request=async()=>({...data,...changed});
+    await assert.rejects(c.region(entry));
+  }
+  c.request=async()=>data;
+  const region=await c.region(entry);
+  assert.equal(summarizeStation(region.stations[0],region,undefined,at).markerStatus,'available');
+});
+
+test('both first paths unavailable, third path remains usable and rejects mixed releases',async t=>{
+  t.mock.method(Date,'now',()=>now);
+  const c=client(), good=snapshot('good',125);
+  c.request=async p=>{if(p===minuteManifest(now+900000))return good;throw Error('offline')};
+  assert.equal((await c.manifest()).statusCoverageAt,good.statusCoverageAt);
+  c.request=async()=>({...snapshot('unrelated',5),registryRelease:'20270102T120425-abc1234567'});
+  await assert.rejects(c.manifest());
 });
