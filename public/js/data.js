@@ -128,7 +128,12 @@ export class DataClient {
     // URL too, but never replace a newer observation with a stale edge hit.
     let received = false;
     let failure;
-    for (const path of [minuteManifest(now), 'manifest.json']) {
+    // Leave room for the next 60s refresh and a region download. A second
+    // slot is 15 minutes from the normal URL in either direction, beyond
+    // the 10 minute Pages cache lifetime. Never synthesize coverage.
+    const backup = minuteManifest(now + 15 * 60000);
+    for (const path of [minuteManifest(now), 'manifest.json', backup]) {
+      if (path === backup && (!received || Date.now() - coverageOf(this.lastManifest) < 510000)) break;
       try {
         const next = await this.readManifest(path, signal);
         const coverage = coverageOf(next);
@@ -143,7 +148,7 @@ export class DataClient {
         if (coverage > previous || (coverage === previous && generated >= Date.parse(this.lastManifest.generatedAt))) {
           this.lastManifest = next;
         }
-        if (!recover && coverage >= previous && now - coverage <= 600000) break;
+        if (!recover && coverage >= previous && Date.now() - coverage < 510000) break;
       } catch (error) {
         if (signal?.aborted) throw error;
         failure = error;
