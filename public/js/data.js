@@ -79,6 +79,7 @@ const coverageOf = value => Date.parse(value?.statusCoverageAt) || 0;
 export class DataClient {
   constructor(config = {}) {
     this.base = new URL(`${String(config.apiBaseUrl || config.dataBaseUrl || './data').replace(/\/$/, '')}/`, (globalThis.document?.baseURI||location.href));
+    this.releaseCoverage = new WeakMap();
     this.tariffRefresh = new TariffRefresh();
     this.cache = new Map();
     this.pendingRegions = new Map();
@@ -124,35 +125,56 @@ export class DataClient {
 
   async latestManifest(signal, recover) {
     const now = Date.now();
-    // A missing shard may indicate an expired release. Try the canonical
-    // URL too, but never replace a newer observation with a stale edge hit.
+    // At seven minutes leave room for a poll, two manifest round trips,
+    // region decompression and a retry. Keep the actual 600s expiry unchanged.
+    const prefetch = 420000;
     let received = false;
     let failure;
-    // Leave room for the next 60s refresh and a region download. A second
-    // slot is 15 minutes from the normal URL in either direction, beyond
-    // the 10 minute Pages cache lifetime. Never synthesize coverage.
-    const backup = minuteManifest(now + 15 * 60000);
-    for (const path of [minuteManifest(now), 'manifest.json', backup]) {
-      if (path === backup && (!received || Date.now() - coverageOf(this.lastManifest) < 510000)) break;
+    const inspect = async path => {
       try {
         const next = await this.readManifest(path, signal);
         const coverage = coverageOf(next);
         const generated = Date.parse(next.generatedAt);
-        if (next.mode !== 'snapshot' || !next.regions.length || !coverage ||
-            !Number.isFinite(generated) || Math.max(coverage,generated) > Date.now() + 60000 ||
-            next.regions.some(entry => !entry?.code || !entry.path?.startsWith('releases/'))) {
+        const id = next.registryRelease;
+        const codes = new Set();
+        let stations = 0, chargers = 0;
+        const valid = next.regions.every(r => {
+          if (!r || !/^\d{2}$/.test(r.code) || codes.has(r.code) ||
+              r.path !== 'releases/'+id+'/regions/'+r.code+'.json.gz' ||
+              !Number.isSafeInteger(r.stationCount) || r.stationCount < 1 ||
+              !Number.isSafeInteger(r.chargerCount) || r.chargerCount < r.stationCount) return false;
+          codes.add(r.code);
+          stations += r.stationCount;
+          chargers += r.chargerCount;
+          return true;
+        });
+        if (next.schemaVersion !== 1 || next.mode !== 'snapshot' || !next.regions.length ||
+            !coverage || !Number.isFinite(generated) || generated < coverage ||
+            generated > Date.now() + 60000 || next.freshnessThresholdSeconds !== 600 ||
+            !/^\d{8}T\d{6}-[a-f0-9]{10}$/.test(id) || !valid ||
+            stations !== next.totalStations || chargers !== next.totalChargers) {
           throw new Error('배포된 충전소 자료의 버전과 확인 시각을 확인해 주세요.');
         }
+        for (const entry of next.regions) this.releaseCoverage.set(entry,coverage);
+        if (next.searchIndex) this.releaseCoverage.set(next.searchIndex,coverage);
         received = true;
         const previous = coverageOf(this.lastManifest);
         if (coverage > previous || (coverage === previous && generated >= Date.parse(this.lastManifest.generatedAt))) {
           this.lastManifest = next;
         }
-        if (!recover && coverage >= previous && Date.now() - coverage < 510000) break;
+        return coverage >= previous && Date.now() - coverage < prefetch;
       } catch (error) {
         if (signal?.aborted) throw error;
         failure = error;
+        return false;
       }
+    };
+    const primary = inspect(minuteManifest(now));
+    const age = now - coverageOf(this.lastManifest);
+    if (recover || (this.lastManifest && age >= prefetch) || !(await primary)) {
+      // #1629. The fixed address can lag even when the other slot is current.
+      // Compare both independently, including when the first two paths failed.
+      await Promise.all([primary,inspect('manifest.json'),inspect(minuteManifest(now+900000))]);
     }
     if (!received) throw failure;
     return this.lastManifest;
@@ -179,6 +201,9 @@ export class DataClient {
       task = this.request(entry.path).then(value => {
         if (value.regions?.some(region => region.mode === 'demo')) throw new Error('실제 검색 자료에서 예시 데이터가 감지되었습니다.');
         const data = unpackSearchIndex(value,entry);
+        const expected = this.releaseCoverage.get(entry);
+        if (expected && (!data.regions.size || [...data.regions.values()].some(r =>
+            !r.complete || coverageOf(r) !== expected))) throw new Error('전국 검색 자료의 확인 시각이 일치하지 않습니다.');
         this.searchCache = {path:entry.path,data};
         return data;
       });
@@ -203,6 +228,12 @@ export class DataClient {
     if (!task) {
       task = this.request(entry.path, signal).then(data => {
         if (!Array.isArray(data.stations) || String(data.regionCode) !== code) throw new Error('지역 충전소 정보를 확인할 수 없습니다.');
+        const expected = this.releaseCoverage.get(entry);
+        if (expected && (data.complete !== true || data.mode !== 'snapshot' || coverageOf(data) !== expected ||
+            data.stations.length !== entry.stationCount ||
+            data.stations.reduce((n,s) => n+s.chargers.length,0) !== entry.chargerCount)) {
+          throw new Error('지역 자료의 확인 시각 또는 건수가 일치하지 않습니다.');
+        }
         const normalized = { ...data, sourcePath: entry.path, regionCode: code, stations: data.stations.map(station => ({ ...station, id: String(station.id), regionCode: String(station.regionCode), chargers: (station.chargers || []).map(charger => ({ ...charger, id: String(charger.id), type: String(charger.type).padStart(2, '0'), status: String(charger.status ?? '0') })) })) };
         for (const key of this.cache.keys()) if (key.startsWith(`${code}:`) && key !== cacheKey) this.cache.delete(key);
         this.cache.set(cacheKey, normalized);
